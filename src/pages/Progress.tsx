@@ -18,10 +18,10 @@ export default function Progress() {
   };
   const upload = async (f: File) => {
     try {
-      importJson(await f.text());
-      setMsg('進捗を読み込み、この端末の記録と合わせました。');
+      const saved = importJson(await f.text());
+      setMsg(saved ? '進捗を読み込み、この端末の記録と合わせました。' : '進捗を読み込みましたが、この端末に保存できませんでした。保存した図を消すか、進捗を書き出してください。');
     } catch (e) {
-      setMsg(`読み込めませんでした。この端末の記録はそのままです（${(e as Error).message}）。`);
+      setMsg(`読み込めませんでした。${(e as Error).message}。この端末の記録はそのままです。`);
     }
   };
 
@@ -54,10 +54,16 @@ export default function Progress() {
       <section>
         <h2>別の端末に移す</h2>
         <p>進捗はこのブラウザにだけ保存されています。書き出したファイルを別の端末で読み込むと、続きから学べます。</p>
+        <p>書き出すのは進捗だけです。保存した図は「<Link to="/proposal">提案1枚</Link>」の画面で持ち寄りファイルとして書き出すと、別の端末へ移せます。</p>
         <div className="actions">
           <button type="button" className="btn" onClick={download}>進捗を書き出す（JSON）</button>
           <button type="button" className="btn" onClick={() => fileRef.current?.click()}>進捗を読み込む</button>
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => {
+            const f = e.target.files?.[0];
+            // 同じファイルを続けて選んでも読み込めるように、選択を空に戻す
+            e.target.value = '';
+            if (f) upload(f);
+          }} />
         </div>
         {msg && <p className="note" role="status">{msg}</p>}
       </section>

@@ -6,7 +6,7 @@ import Progress from './pages/Progress';
 import Cards from './pages/Cards';
 import Proposal from './pages/Proposal';
 import { TOTAL_STEPS } from './content/loader';
-import { doneCount, useProgress } from './store/progress';
+import { doneCount, useProgress, useSaveFailed } from './store/progress';
 
 // 開発用の見本ページ。公開用のビルドには入らない
 // VITE_IDS108_DEV_PAGES=1 を付けたビルドにも入れる（GitHub Pages と同じ静的配信で E2E を確かめるため。公開用のビルドには付けない）
@@ -18,6 +18,7 @@ const DevStep = devPages ? lazy(() => import('./pages/DevStep')) : null;
 // GitHub Pages ではサーバー側の書き換えができないため、ハッシュ方式のルーティングを使う（#/step/011）
 export default function App() {
   const p = useProgress();
+  const saveFailed = useSaveFailed();
   return (
     <HashRouter>
       <a className="skip-link" href="#main">本文へ移動</a>
@@ -33,6 +34,12 @@ export default function App() {
           <NavLink to="/proposal">提案1枚</NavLink>
         </nav>
       </header>
+      {saveFailed && (
+        <p className="feedback feedback-error save-failed no-print" role="alert">
+          進捗を保存できませんでした。保存した図を消すか、進捗を書き出してください。
+          <NavLink to="/cards">保存した図</NavLink> ・ <NavLink to="/progress">進捗を書き出す</NavLink>
+        </p>
+      )}
       <main id="main">
         <Routes>
           <Route path="/" element={<Toc />} />

@@ -444,6 +444,8 @@ main { min-height: 70vh; }
 .feedback-fail strong { color: var(--fail); }
 .feedback-error { background: var(--error-soft); color: var(--ink); }
 .feedback-error strong { color: var(--error); }
+.save-failed { max-width: 1440px; margin: 12px auto 0; width: calc(100% - 20px); }
+.save-failed a { margin-left: 8px; }
 .step-done {
   display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
   padding: 14px 18px; margin: 4px 6px 22px 0; border-radius: var(--r-md);
@@ -655,3 +657,4 @@ main { min-height: 70vh; }
 .figure-item { background: var(--surface); border: var(--border); border-radius: var(--r-md); padding: 10px; }
 .figure-item img { display: block; width: 100%; height: auto; background: #fff; }
 .figure-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.figure-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }

@@ -1,4 +1,6 @@
-// 保存した図を localStorage（キー ids108.figures.v1）に置く。進捗（ids108.v1）とは別のキーにして、図であふれても進捗を守る
+// 保存した図を localStorage（キー ids108.figures.v1）に置く。進捗（ids108.v1）とは別のキーにする。
+// ただし localStorage の上限はキーごとではなくオリジン全体（<user>.github.io の他の教材とも共有）なので、
+// 図が多いと進捗の保存も失敗しうる。そのときは画面上部で知らせる（progress.ts の saveFailed）
 import { nowIso } from './progress';
 
 export const FIGURES_KEY = 'ids108.figures.v1';
@@ -39,9 +41,12 @@ export function listFigures(): Figure[] {
   return read();
 }
 
-export function saveFigure(f: Omit<Figure, 'id' | 'savedAt'>): { ok: true } | { ok: false; reason: 'quota' } {
+/** 図を保存する。同じステップの同じ図（中身が同じ）がすでにあれば足さず、duplicate: true を返す */
+export function saveFigure(f: Omit<Figure, 'id' | 'savedAt'>): { ok: true; duplicate?: true } | { ok: false; reason: 'quota' } {
+  const list = read();
+  if (list.some((g) => g.stepId === f.stepId && g.kind === f.kind && g.data === f.data)) return { ok: true, duplicate: true };
   const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  if (!write([...read(), { ...f, id, savedAt: nowIso() }])) return { ok: false, reason: 'quota' };
+  if (!write([...list, { ...f, id, savedAt: nowIso() }])) return { ok: false, reason: 'quota' };
   notify();
   return { ok: true };
 }

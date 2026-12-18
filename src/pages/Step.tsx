@@ -84,6 +84,8 @@ export function StepView({ id, step }: { id: string; step: StepT }) {
   const answers = sp?.answers ?? {};
   const [local, setLocal] = useState<{ done: boolean; answer: unknown }>({ done: false, answer: null });
   const [figureMsg, setFigureMsg] = useState<string | null>(null);
+  /** R の準備（起動・パッケージ・データ・setup）に失敗したか。失敗しても R を使わずに先へ進めるようにする */
+  const [prepFailed, setPrepFailed] = useState(false);
   const idRef = useRef(id);
   idRef.current = id;
 
@@ -91,10 +93,18 @@ export function StepView({ id, step }: { id: string; step: StepT }) {
     markOpened(id);
     setLocal({ done: false, answer: null });
     setFigureMsg(null);
+    setPrepFailed(false);
     window.scrollTo(0, 0);
-    // R のステップは、開いた時点で裏で準備を始める。失敗しても依頼・予想・確認は使える
-    if (step.work.type === 'r') prepareR(step.work).catch(() => undefined);
   }, [id, step]);
+
+  // R のステップは、開いた時点で裏で準備を始める。失敗しても依頼・予想・確認は使える。
+  // 狭い画面（スマートフォン）では R の欄を出さないので、webR 一式を読み込まない
+  useEffect(() => {
+    if (step.work.type !== 'r' || narrow) return;
+    let alive = true;
+    prepareR(step.work).catch(() => { if (alive) setPrepFailed(true); });
+    return () => { alive = false; };
+  }, [step, narrow]);
 
   // 操作・実行が終わったときに呼ばれる。R のステップでクイズがないと実行のたびに呼ばれるので、2回目以降は何もしない
   const onDone = useCallback((answer: unknown) => {
@@ -160,8 +170,8 @@ export function StepView({ id, step }: { id: string; step: StepT }) {
               <p className="note" role="note">このステップは PC で開いてください。下の確認問題は、このまま答えられます。</p>
             ) : (
               <>
-                <RStep work={step.work} onDone={onDone} onFigure={onFigure('png')} />
-                {notReady && !workDone && (
+                <RStep work={step.work} onDone={onDone} onFigure={onFigure('png')} onPrepared={(ok) => setPrepFailed(!ok)} />
+                {(notReady || prepFailed) && !workDone && (
                   <div className="note">
                     <p>R の準備に時間がかかるときや起動できないときは、R を使わずに先へ進めます。その場合、R の結果は表示されません。</p>
                     <button type="button" className="btn" onClick={() => onDone(null)}>R を使わずに先へ進む</button>

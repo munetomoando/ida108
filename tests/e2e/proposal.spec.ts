@@ -49,6 +49,8 @@ test('図を2つ保存 → 持ち寄りファイルを書き出し → 別のブ
   const save = pa.getByRole('button', { name: '図を保存' });
   await save.click();
   await expect(pa.getByText('図を保存しました。')).toBeVisible();
+  await save.click(); // 同じ図をもう一度保存しても、重ねて保存しない
+  await pa.getByLabel('色分けの列').selectOption(''); // 色分けを外した別の図
   await save.click();
   await walkStep(pa, '024'); // 第3回の最後のステップ。第3回の分析カードが手に入る
   await pa.goto('./#/cards');
@@ -110,6 +112,32 @@ test('図を2つ保存 → 持ち寄りファイルを書き出し → 別のブ
 
   await a.close();
   await b.close();
+});
+
+test('「この図を消す」は画面の中で確かめてから消す', async ({ page }) => {
+  await page.goto('./#/');
+  await walkStep(page, '023');
+  await page.getByRole('button', { name: '図を保存' }).click();
+  await page.goto('./#/cards');
+  await expect(page.locator('.figure-item')).toHaveCount(1);
+  await page.getByRole('button', { name: 'この図を消す' }).click();
+  await expect(page.getByText('この図を消しますか。消すと元に戻せません。')).toBeVisible();
+  await page.getByRole('button', { name: 'やめる' }).click();
+  await expect(page.locator('.figure-item')).toHaveCount(1);
+  await page.getByRole('button', { name: 'この図を消す' }).click();
+  await page.getByRole('button', { name: '消す', exact: true }).click();
+  await expect(page.locator('.figure-item')).toHaveCount(0);
+});
+
+test('進捗の画面で持ち寄りファイルを読み込むと断り、同じファイルを選び直しても理由が出る', async ({ page }) => {
+  await page.goto('./#/progress');
+  await expect(page.getByText('書き出すのは進捗だけです。')).toBeVisible();
+  const share = JSON.stringify({ kind: 'ids108-share', version: 1, cards: [], figures: [] });
+  for (let i = 0; i < 2; i++) {
+    await page.locator('input[type="file"]').setInputFiles({ name: 'share.json', mimeType: 'application/json', buffer: Buffer.from(share) });
+    await expect(page.getByRole('status')).toContainText('これは持ち寄りファイルです');
+    await expect(page.locator('input[type="file"]')).toHaveValue('');
+  }
 });
 
 test('文が長すぎると A4 の注意が出て、短くすると消える', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { weeks } from '../content/loader';
 import { useProgress } from '../store/progress';
@@ -17,6 +17,8 @@ const src = (f: Figure) => (f.kind === 'svg' ? `data:image/svg+xml;charset=utf-8
 export default function Cards() {
   const p = useProgress();
   const figures = useSyncExternalStore(subscribe, getSnapshot, getSnapshot).list;
+  /** 「この図を消す」を押した図。画面の中で確かめてから消す */
+  const [confirming, setConfirming] = useState<string | null>(null);
   const got = weeks.filter((w) => w.steps.length > 0 && p.steps[w.steps[w.steps.length - 1].id]?.done);
 
   return (
@@ -60,7 +62,15 @@ export default function Cards() {
                 <strong>{f.title}</strong>
                 {isSharedFigure(f.id) && <span className="tag tag-local">持ち寄り</span>}
                 <span className="muted">{f.savedAt.slice(0, 10)}</span>
-                <button type="button" className="btn btn-quiet" onClick={() => deleteFigure(f.id)}>この図を消す</button>
+                {confirming === f.id ? (
+                  <span className="figure-confirm" role="group" aria-label="図を消すかの確認">
+                    <span>この図を消しますか。消すと元に戻せません。</span>
+                    <button type="button" className="btn" onClick={() => { deleteFigure(f.id); setConfirming(null); }}>消す</button>
+                    <button type="button" className="btn btn-quiet" onClick={() => setConfirming(null)}>やめる</button>
+                  </span>
+                ) : (
+                  <button type="button" className="btn btn-quiet" onClick={() => setConfirming(f.id)}>この図を消す</button>
+                )}
               </div>
             </li>
           ))}

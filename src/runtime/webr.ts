@@ -42,6 +42,8 @@ const listeners = new Set<Listener>();
 // webR は1つずつしか実行できないので、呼び出しを直列化する
 let queue: Promise<unknown> = Promise.resolve();
 
+const errText = (e: unknown) => String((e as Error)?.message ?? e);
+
 function setState(s: Partial<RuntimeState>) {
   state = { ...state, ...s };
   listeners.forEach((l) => l(state));
@@ -128,7 +130,16 @@ export function ensurePackages(pkgs: string[]): Promise<void> {
     const todo = pkgs.filter((p) => !installed.has(p));
     if (todo.length === 0) return;
     setState({ phase: 'busy', message: `パッケージを読み込んでいます: ${todo.join(', ')}（初回のみ）` });
-    await w.installPackages(todo, { quiet: true, mount: true, repos: [repoUrl()] });
+    try {
+      await w.installPackages(todo, { quiet: true, mount: true, repos: [repoUrl()] });
+      // 取得に失敗しても webr::install は警告だけで終わることがあるので、読み込めるかを確かめる
+      const ok = await w.evalRBoolean(`all(vapply(c(${todo.map((p) => JSON.stringify(p)).join(', ')}), requireNamespace, logical(1), quietly = TRUE))`);
+      if (!ok) throw new Error('パッケージを取得できませんでした');
+    } catch (e) {
+      // 失敗を「準備中」のまま残さない。「もう一度試す」と「R を使わずに先へ進む」を出すため failed にする
+      setState({ phase: 'failed', message: `R のパッケージ（${todo.join(', ')}）を読み込めませんでした: ${errText(e)}` });
+      throw e;
+    }
     todo.forEach((p) => installed.add(p));
     setState({ phase: 'ready', message: 'R の準備ができました' });
   });
@@ -139,10 +150,15 @@ export function ensureData(files: string[]): Promise<void> {
     const w = await startR();
     for (const f of files) {
       if (mounted.has(f)) continue;
-      const res = await fetch(`${BASE}data/${f}`);
-      if (!res.ok) throw new Error(`データ ${f} を取得できませんでした（${res.status}）`);
-      const buf = new Uint8Array(await res.arrayBuffer());
-      await w.FS.writeFile(`${HOME}/data/${f}`, buf);
+      try {
+        const res = await fetch(`${BASE}data/${f}`);
+        if (!res.ok) throw new Error(`データ ${f} を取得できませんでした（${res.status}）`);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        await w.FS.writeFile(`${HOME}/data/${f}`, buf);
+      } catch (e) {
+        setState({ phase: 'failed', message: `データ（${f}）を読み込めませんでした: ${errText(e)}` });
+        throw e;
+      }
       mounted.add(f);
     }
   });

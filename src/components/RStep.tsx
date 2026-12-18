@@ -10,8 +10,17 @@ import RuntimeStatus from './RuntimeStatus';
 import { QuizInput } from './CheckQuiz';
 
 const START_FAILED = 'R を起動できませんでした。上の「もう一度試す」を押してください。回線が細いときは、少し待ってから試すと動くことがあります。';
+const PREP_FAILED = 'R の準備ができませんでした（パッケージやデータを読み込めませんでした）。あなたのコードの誤りではありません。上の「もう一度試す」を押してください。回線が細いときは、少し待ってから試すと動くことがあります。';
+/** R が使えないときの説明。起動そのものの失敗と、起動後の準備（パッケージ・データ・下準備のコード）の失敗を分ける */
+const notReadyText = () => (getRuntimeState().message.startsWith('R を起動できませんでした') ? START_FAILED : PREP_FAILED);
 
-type Props = { work: RWork; onDone: (answer: number | string | null) => void; onFigure?: (png: string) => void | boolean };
+type Props = {
+  work: RWork;
+  onDone: (answer: number | string | null) => void;
+  onFigure?: (png: string) => void | boolean;
+  /** 準備が終わったら true、失敗したら false */
+  onPrepared?: (ok: boolean) => void;
+};
 
 /** 結果の図（ImageBitmap）を PNG の data URL にする */
 function toPng(image: ImageBitmap): string {
@@ -23,23 +32,30 @@ function toPng(image: ImageBitmap): string {
 }
 
 /** R のステップ。用意されたコードを実行し、クイズのときだけ1か所を書き換えるか、選択肢から選ぶ */
-export default function RStep({ work, onDone, onFigure }: Props) {
+export default function RStep({ work, onDone, onFigure, onPrepared }: Props) {
   const [code, setCode] = useState(work.code);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [prep, setPrep] = useState<string | null>(null);
+  const [prepError, setPrepError] = useState<string | null>(null);
   const [hints, setHints] = useState(0);
   const [saved, setSaved] = useState(false);
   // 実行のたびに増える番号。再起動で捨てた実行の結果は画面に出さない
   const seq = useRef(0);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
+  const onPreparedRef = useRef(onPrepared);
+  onPreparedRef.current = onPrepared;
   const quiz = work.quiz;
 
   const prepare = () => {
     setPrep('R を準備しています…');
-    prepareR(work, setPrep).then(() => setPrep(null), () => setPrep(null));
+    setPrepError(null);
+    prepareR(work, setPrep).then(
+      () => { setPrep(null); onPreparedRef.current?.(true); },
+      () => { setPrep(null); setPrepError(notReadyText()); onPreparedRef.current?.(false); },
+    );
   };
 
   useEffect(() => {
@@ -64,8 +80,9 @@ export default function RStep({ work, onDone, onFigure }: Props) {
     } catch (e) {
       if (my !== seq.current) return;
       // R が起動できなかったときは、R のエラーと取り違えない文言にする
-      const failed = getRuntimeState().phase === 'failed';
-      setAttempt({ verdict: { kind: 'error', message: e instanceof Error ? e.message : String(e), ja: failed ? START_FAILED : null } });
+      // 準備の失敗（R の起動・パッケージ・データ）は、学生のコードの誤りと取り違えない文言にする
+      const failed = getRuntimeState().phase === 'failed' || !isPrepared(work);
+      setAttempt({ verdict: { kind: 'error', message: e instanceof Error ? e.message : String(e), ja: failed ? notReadyText() : null } });
       setChecked(false);
     } finally {
       if (my === seq.current) setBusy(false);
@@ -95,6 +112,7 @@ export default function RStep({ work, onDone, onFigure }: Props) {
     <section className="rstep explore" aria-label="R のコードを実行する">
       <RuntimeStatus onRetry={restart} />
       {prep && <p className="explore-note" role="status">{prep}</p>}
+      {prepError && !prep && v?.kind !== 'error' && <p className="feedback feedback-error" role="alert">{prepError}</p>}
       {quiz?.kind === 'edit' && (
         <div className="rstep-quiz">
           <strong>クイズ</strong>

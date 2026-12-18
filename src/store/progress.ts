@@ -19,11 +19,15 @@ const empty = (): Progress => ({ version: 1, steps: {} });
 
 /** 読み込んだ JSON を検証し、足りない項目を補う。形が違えば例外 */
 export function normalize(x: unknown): Progress {
-  if (!x || typeof x !== 'object') throw new Error('進捗データの形式が正しくありません');
-  const o = x as Partial<Progress>;
+  if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error('進捗データの形式が正しくありません');
+  const o = x as Partial<Progress> & { kind?: unknown };
+  // 持ち寄りファイル（kind: 'ids108-share'）などは進捗として読まない（share.ts の判定と対にする）
+  if (o.kind === 'ids108-share') throw new Error('これは持ち寄りファイルです。持ち寄りファイルは「提案1枚」の画面で読み込みます');
+  if (o.kind !== undefined) throw new Error('進捗のファイルではありません。「進捗を書き出す」で作ったファイルを選んでください');
   if (o.version !== 1) throw new Error('進捗データの版が違います（version: 1 が必要です）');
+  if (!o.steps || typeof o.steps !== 'object' || Array.isArray(o.steps)) throw new Error('進捗データに steps（ステップごとの記録）がありません');
   const steps: Record<string, StepProgress> = {};
-  for (const [id, s] of Object.entries(o.steps ?? {})) {
+  for (const [id, s] of Object.entries(o.steps)) {
     if (!/^\d{3}$/.test(id) || !s || typeof s !== 'object') continue;
     const checks: Record<string, CheckRecord> = {};
     for (const [k, c] of Object.entries(s.checks ?? {})) {
@@ -52,20 +56,41 @@ function read(): Progress {
 
 let current: Progress = typeof localStorage === 'undefined' ? empty() : read();
 const listeners = new Set<() => void>();
+/** 最後の保存に失敗したか。localStorage の上限はオリジン全体（<user>.github.io の他の教材と共有）なので、あふれることがある */
+let lastFailed = false;
+const failListeners = new Set<() => void>();
 
-function commit(next: Progress) {
+/** 進捗を保存する。保存できなかったときは false（画面上の進捗は保持し、画面上部で知らせる） */
+function commit(next: Progress): boolean {
   current = next;
+  let ok = true;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
-    /* 保存できない環境（プライベートモード等）では画面上だけ保持 */
+    ok = false;
+  }
+  if (lastFailed !== !ok) {
+    lastFailed = !ok;
+    failListeners.forEach((l) => l());
   }
   listeners.forEach((l) => l());
+  return ok;
 }
 
 export function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);
+}
+/** 最後の進捗の保存に失敗したか */
+export function saveFailed(): boolean {
+  return lastFailed;
+}
+function subscribeFailed(l: () => void) {
+  failListeners.add(l);
+  return () => failListeners.delete(l);
+}
+export function useSaveFailed(): boolean {
+  return useSyncExternalStore(subscribeFailed, saveFailed, saveFailed);
 }
 export function getProgress(): Progress {
   return current;
@@ -86,22 +111,22 @@ export function nowIso(d = new Date()): string {
 function stepOf(id: string): StepProgress {
   return current.steps[id] ?? { done: false, answers: {}, checks: {} };
 }
-function put(id: string, s: StepProgress) {
-  commit({ ...current, steps: { ...current.steps, [id]: s } });
+function put(id: string, s: StepProgress): boolean {
+  return commit({ ...current, steps: { ...current.steps, [id]: s } });
 }
 
-export function markOpened(stepId: string) {
+export function markOpened(stepId: string): boolean {
   const s = stepOf(stepId);
-  if (!s.openedAt) put(stepId, { ...s, openedAt: nowIso() });
+  return s.openedAt ? true : put(stepId, { ...s, openedAt: nowIso() });
 }
 
-export function saveAnswer(stepId: string, decideId: string, value: unknown) {
+export function saveAnswer(stepId: string, decideId: string, value: unknown): boolean {
   const s = stepOf(stepId);
-  put(stepId, { ...s, answers: { ...s.answers, [decideId]: value } });
+  return put(stepId, { ...s, answers: { ...s.answers, [decideId]: value } });
 }
 
 /** 確認問題の正誤を記録する。一度正解した問題は正解のまま。全問正解でステップを完了にする */
-export function recordCheck(stepId: string, index: number, ok: boolean, total: number) {
+export function recordCheck(stepId: string, index: number, ok: boolean, total: number): boolean {
   const s = stepOf(stepId);
   const prev = s.checks[String(index)];
   const checks = { ...s.checks, [String(index)]: { ok: ok || Boolean(prev?.ok), tries: (prev?.tries ?? 0) + 1 } };
@@ -112,13 +137,13 @@ export function recordCheck(stepId: string, index: number, ok: boolean, total: n
     doneAt = nowIso();
     if (s.openedAt) seconds = Math.max(0, Math.round((Date.parse(doneAt) - Date.parse(s.openedAt)) / 1000));
   }
-  put(stepId, { ...s, checks, done, doneAt, seconds });
+  return put(stepId, { ...s, checks, done, doneAt, seconds });
 }
 
-export function resetStep(stepId: string) {
+export function resetStep(stepId: string): boolean {
   const steps = { ...current.steps };
   delete steps[stepId];
-  commit({ ...current, steps });
+  return commit({ ...current, steps });
 }
 
 export function doneCount(p: Progress = current): number {
@@ -130,8 +155,14 @@ export function exportJson(): string {
 }
 
 /** JSON を読み込み、端末の進捗と合わせる（完了・正解は残す方を優先、答えは端末の方を優先） */
-export function importJson(text: string) {
-  const incoming = normalize(JSON.parse(text));
+export function importJson(text: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('ファイルが壊れているか、進捗のファイル（JSON）ではありません');
+  }
+  const incoming = normalize(parsed);
   const steps = { ...current.steps };
   for (const [id, s] of Object.entries(incoming.steps)) {
     const mine = steps[id];
@@ -153,10 +184,11 @@ export function importJson(text: string) {
       checks,
     };
   }
-  commit({ version: 1, steps });
+  return commit({ version: 1, steps });
 }
 
 /** テスト用 */
 export function _resetForTest(p: Progress = empty()) {
   current = p;
+  lastFailed = false;
 }

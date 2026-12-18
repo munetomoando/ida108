@@ -73,7 +73,37 @@ test('R の起動が終わらない（失敗もしない）ときも、先へ進
   await expect(page.getByText('このステップは完了です。')).toBeVisible();
 });
 
-test('幅 390px で R のステップを開くと PC で開く案内が出て、確認の4択は答えられる', async ({ page }) => {
+// パッケージ（webr-repo）を取れないとき。R 本体は起動しても、準備の失敗として先へ進めるようにする
+test('R のパッケージを読み込めなくても、「R を使わずに先へ進む」で確認に答えられる', async ({ page }) => {
+  await page.route('**/webr-repo/**', (route) => route.abort());
+  await page.goto('./#/dev/step/r');
+  await page.getByLabel('弁当', { exact: true }).check();
+  await page.getByRole('button', { name: '予想を決める' }).click();
+  // 準備の失敗は、学生のコードの誤りと取り違えない文で出す
+  await expect(page.getByText(/R の準備ができませんでした/)).toBeVisible(SLOW);
+  await expect(page.getByText('あなたのコードの誤りではありません', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'もう一度試す' })).toBeVisible();
+  await page.getByRole('button', { name: 'R を使わずに先へ進む' }).click();
+  await expect(page.getByText('値を表示できません')).toBeVisible();
+  await answerCheck(page, 'group_by()');
+  await expect(page.getByText('このステップは完了です。')).toBeVisible();
+});
+
+test('進捗を保存できないときは、画面上部で知らせる', async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (k === 'ids108.v1') throw new DOMException('quota', 'QuotaExceededError');
+      return orig.call(this, k, v);
+    };
+  });
+  await page.goto('./#/dev/step/explore');
+  await expect(page.getByRole('alert').filter({ hasText: '進捗を保存できませんでした。保存した図を消すか、進捗を書き出してください' })).toBeVisible();
+});
+
+test('幅 390px で R のステップを開くと PC で開く案内が出て、確認の4択は答えられる（webR は読み込まない）', async ({ page }) => {
+  const webrRequests: string[] = [];
+  page.on('request', (r) => { if (/\/webr(-repo)?\//.test(new URL(r.url()).pathname)) webrRequests.push(r.url()); });
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('./#/dev/step/r');
   await page.getByLabel('弁当', { exact: true }).check();
@@ -82,6 +112,8 @@ test('幅 390px で R のステップを開くと PC で開く案内が出て、
   await expect(page.locator('.editor')).toHaveCount(0);
   await answerCheck(page, 'group_by()');
   await expect(page.getByText('このステップは完了です。')).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(webrRequests).toEqual([]);
 });
 
 // 108 ステップの本体はすべてそろっているので、「準備中」の表示は fixture で確かめる。

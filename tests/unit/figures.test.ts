@@ -47,6 +47,16 @@ describe('figures', () => {
     expect(listFigures()).toEqual([]);
   });
 
+  it('同じステップの同じ図は重ねて保存しない（違う図や別のステップなら足す）', async () => {
+    const { saveFigure, listFigures } = await import('../../src/store/figures');
+    expect(saveFigure({ stepId: '001', title: '図', kind: 'svg', data: '<svg>a</svg>' })).toEqual({ ok: true });
+    expect(saveFigure({ stepId: '001', title: '図', kind: 'svg', data: '<svg>a</svg>' })).toEqual({ ok: true, duplicate: true });
+    expect(listFigures()).toHaveLength(1);
+    expect(saveFigure({ stepId: '001', title: '図', kind: 'svg', data: '<svg>b</svg>' })).toEqual({ ok: true });
+    expect(saveFigure({ stepId: '002', title: '図', kind: 'svg', data: '<svg>a</svg>' })).toEqual({ ok: true });
+    expect(listFigures()).toHaveLength(3);
+  });
+
   it('壊れた保存内容は空の一覧として扱う', async () => {
     const { listFigures } = await import('../../src/store/figures');
     store.setItem('ids108.figures.v1', '{壊れた');
