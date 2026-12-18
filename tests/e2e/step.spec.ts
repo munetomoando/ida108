@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 
 const FICTION = 'Open24H と取引先・競合は架空の会社で、売上などの社内のデータは教材用に作ったものです。';
 const SLOW = { timeout: 120_000 };
@@ -83,8 +84,17 @@ test('幅 390px で R のステップを開くと PC で開く案内が出て、
   await expect(page.getByText('このステップは完了です。')).toBeVisible();
 });
 
+// weeks.json にあって content/steps に本体のない最初の番号。回の教材が増えても、まだない番号で確かめる。
+// 108 ステップがすべてそろうと見つからずに落ちるので、そのときはこのテストを、目次の番号を消した fixture で確かめる形に書き直す
+const missingId = (): string | undefined => {
+  const cat = JSON.parse(readFileSync('content/weeks.json', 'utf8')) as { weeks: { steps: { id: string }[] }[] };
+  return cat.weeks.flatMap((w) => w.steps.map((s) => s.id)).find((id) => !existsSync(`content/steps/${id}.json`));
+};
+
 test('目次にあって本体のないステップは「準備中」と出る', async ({ page }) => {
-  await page.goto('./#/step/009');
+  const id = missingId();
+  expect(id, '本体のないステップがありません（108 ステップがそろったら、このテストを書き直す）').toBeDefined();
+  await page.goto(`./#/step/${id}`);
   await expect(page.getByText('このステップは準備中です。')).toBeVisible();
 });
 

@@ -113,7 +113,7 @@ export default function PipelineEditor({ pipeline: p, editable, columns, resultC
               </select>
               {p.chart && <>
                 <ColSelect label="横軸の列" value={p.chart.x} cols={resultColumns} onChange={(x) => set({ chart: { ...p.chart!, x } })} />
-                {p.chart.kind !== 'hist' && <ColSelect label="縦軸の列" value={p.chart.y ?? ''} cols={resultColumns} onChange={(y) => set({ chart: { ...p.chart!, y } })} optional />}
+                {p.chart.kind !== 'hist' && <ColSelect label="縦軸の列" value={p.chart.y ?? ''} cols={resultColumns} onChange={(y) => set({ chart: { ...p.chart!, y: y || undefined } })} optional />}
                 {p.chart.kind === 'scatter' && <ColSelect label="色分けの列" value={p.chart.color ?? ''} cols={resultColumns} onChange={(color) => set({ chart: { ...p.chart!, color: color || undefined } })} optional />}
               </>}
             </div>

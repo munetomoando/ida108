@@ -13,6 +13,7 @@ import { parseCsv } from '../../src/explore/csv';
 import { runPipeline } from '../../src/explore/pipeline';
 import type { Pipeline, PipelineStage, Row } from '../../src/explore/pipeline';
 import type { ExploreWork, RWork, Step } from '../../src/content/types';
+import { fmt } from '../../src/content/format';
 
 export const FICTION = 'Open24H と取引先・競合は架空の会社で、売上などの社内のデータは教材用に作ったものです。';
 const SLOW = { timeout: 180_000 };
@@ -34,7 +35,6 @@ const csv = (file: string) => {
   if (!r) { r = parseCsv(readFileSync(`public/data/${file}`, 'utf8')); csvCache.set(file, r); }
   return r;
 };
-const fmt = (a: unknown) => (typeof a === 'number' ? a.toLocaleString('ja-JP') : String(a));
 export const stage = (page: Page, no: number) => page.locator(`.step-stage-${no}`);
 
 async function answerPredictions(page: Page, step: Step, opts: WalkOptions) {
@@ -117,11 +117,36 @@ export async function driveExplore(page: Page, work: ExploreWork, goal: Pipeline
       await sel(page, 'グラフの種類').selectOption(c ? c.kind : '');
       if (c) {
         await sel(page, '横軸の列').selectOption(c.x);
-        if (c.y !== undefined) await sel(page, '縦軸の列').selectOption(c.y);
-        if (c.color !== undefined) await sel(page, '色分けの列').selectOption(c.color);
+        // goal にない縦軸・色分けは（なし）に戻す
+        if (c.kind !== 'hist') await sel(page, '縦軸の列').selectOption(c.y ?? '');
+        if (c.kind === 'scatter') await sel(page, '色分けの列').selectOption(c.color ?? '');
+        await expectTicksApart(page);
       }
     }
   }
+}
+
+/** 横軸の目盛りの文字が隣と重ならない（回していないときは横の幅、回しているときは回した向きの間隔で見る） */
+export async function expectTicksApart(page: Page) {
+  await expect(page.locator('.chart-svg')).toBeVisible();
+  const bad = await page.evaluate(() => {
+    const ts = [...document.querySelectorAll<SVGTextElement>('.chart-svg text.x-tick')];
+    const out: string[] = [];
+    const info = ts.map((t) => {
+      const b = t.getBBox();
+      const m = /rotate\(-?([\d.]+)/.exec(t.getAttribute('transform') ?? '');
+      return { label: t.textContent ?? '', x: Number(t.getAttribute('x')), w: b.width, h: b.height, deg: m ? Number(m[1]) : 0 };
+    });
+    for (let i = 1; i < info.length; i++) {
+      const a = info[i - 1], b = info[i];
+      const ok = a.deg ? (b.x - a.x) * Math.sin((a.deg * Math.PI) / 180) >= a.h * 0.8 : a.x + a.w / 2 <= b.x - b.w / 2;
+      if (!ok) out.push(`${a.label} と ${b.label}`);
+    }
+    // 回した文字が図の左端からはみ出さない
+    for (const a of info) if (a.deg && a.x - a.w * Math.cos((a.deg * Math.PI) / 180) < 0) out.push(`${a.label} が左端からはみ出す`);
+    return out;
+  });
+  expect(bad, '横軸の文字が重なっています').toEqual([]);
 }
 
 async function doExplore(page: Page, work: ExploreWork) {
@@ -133,8 +158,8 @@ async function doExplore(page: Page, work: ExploreWork) {
     await page.getByRole('button', { name: 'これでよい' }).click();
   }
   await expect(stage(page, 4)).toBeVisible();
-  if (work.goal && work.answerFrom) {
-    const r = runPipeline(csv(work.data), work.goal);
+  if (work.answerFrom) {
+    const r = runPipeline(csv(work.data), work.goal ?? work.pipeline);
     await expect(stage(page, 4)).toContainText(fmt(r[work.answerFrom.row][work.answerFrom.col]));
   }
 }

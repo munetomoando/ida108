@@ -46,3 +46,30 @@ describe('inlineCssVars', () => {
     expect(out).toContain('stroke="#1d2140"');
   });
 });
+
+describe('横軸の文字が長いとき（棒グラフ）', () => {
+  const items = ['おでん', 'ホットコーヒー', 'からあげ', '中華まん', 'アイスクリーム', 'アイスコーヒー', '麦茶', 'スポーツドリンク', 'ビニール傘', '冷やし中華'];
+  it('文字の幅は全角を大きさ、半角を0.6倍で見積もる', async () => {
+    const { labelWidth } = await import('../../src/components/Chart');
+    expect(labelWidth('ホットコーヒー')).toBe(84);
+    expect(labelWidth('S01')).toBeCloseTo(21.6);
+  });
+  it('10品目の名前は隣と重なるので回し、図の下を広げる。どの棒にも名前を付ける', () => {
+    const m = build(items.map((item, i) => ({ item, total: 100 - i })), { kind: 'bar', x: 'item', y: 'total' })!;
+    expect(m.rotate).toBe(true);
+    expect(m.extra).toBeGreaterThan(0);
+    expect(m.xTicks.map((t) => t.label)).toEqual(items);
+  });
+  it('20店の番号（S01 など）は短いので回さない。20本とも名前を付ける', () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({ s: `S${String(i + 1).padStart(2, '0')}`, t: i }));
+    const m = build(rows, { kind: 'bar', x: 's', y: 't' })!;
+    expect(m.rotate).toBe(false);
+    expect(m.extra).toBe(0);
+    expect(m.xTicks).toHaveLength(20);
+  });
+  it('折れ線は順のある軸なので、31日分は間引く', () => {
+    const rows = Array.from({ length: 31 }, (_, i) => ({ d: `2025-12-${String(i + 1).padStart(2, '0')}`, t: i }));
+    const m = build(rows, { kind: 'line', x: 'd', y: 't' })!;
+    expect(m.xTicks.length).toBeLessThan(31);
+  });
+});

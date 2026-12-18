@@ -22,6 +22,15 @@ const PW = W - M.l - M.r, PH = H - M.t - M.b;
 const COLORS = ['var(--accent)', 'var(--coral)', 'var(--pass-fill)', 'var(--yellow)', 'var(--accent-deep)', 'var(--ink)'];
 const MAX_POINTS = 3000;
 const MAX_BARS = 30;
+const TICK_FS = 12;
+const ROTATE = 40;   // 横軸の文字が隣と重なるときに回す角度（度）
+
+/** 横軸の文字の幅の見積もり（全角は文字の大きさと同じ、半角はその0.6倍） */
+export function labelWidth(s: string, fs = TICK_FS): number {
+  let w = 0;
+  for (const ch of s) w += (ch.codePointAt(0) ?? 0) > 0xff ? fs : fs * 0.6;
+  return w;
+}
 
 /** 最小と最大。点が非常に多くても引数の上限に当たらないよう、ループで求める */
 export function minMax(vs: number[]): [number, number] {
@@ -46,11 +55,13 @@ const Chart = forwardRef<SVGSVGElement, Props>(function Chart({ rows, chart }, r
   if (!model) {
     return <p className="explore-note" role="status">このグラフを描くには、列の指定を確かめてください（{chart.kind === 'hist' ? '横軸に数値の列' : '横軸と縦軸の列'}が必要です）。</p>;
   }
-  const { yTicks, xTicks, xs, ys, marks, xLabel, yLabel, note } = model;
+  const { yTicks, xTicks, xs, ys, marks, xLabel, yLabel, note, rotate, extra } = model;
+  const h = H + extra;
+  const ty = M.t + PH + (rotate ? 12 : 18);
   return (
     <figure className="chart">
-      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${yLabel}と${xLabel}のグラフ`} xmlns="http://www.w3.org/2000/svg" className="chart-svg">
-        <rect x="0" y="0" width={W} height={H} fill="var(--surface)" />
+      <svg ref={ref} viewBox={`0 0 ${W} ${h}`} role="img" aria-label={`${yLabel}と${xLabel}のグラフ`} xmlns="http://www.w3.org/2000/svg" className="chart-svg">
+        <rect x="0" y="0" width={W} height={h} fill="var(--surface)" />
         {yTicks.map((t) => (
           <g key={`y${t}`}>
             <line x1={M.l} x2={W - M.r} y1={ys(t)} y2={ys(t)} stroke="var(--line-soft)" />
@@ -58,12 +69,13 @@ const Chart = forwardRef<SVGSVGElement, Props>(function Chart({ rows, chart }, r
           </g>
         ))}
         {xTicks.map((t, i) => (
-          <text key={`x${i}`} x={xs(t.at)} y={H - M.b + 18} textAnchor="middle" fontSize="12" fill="var(--muted)">{t.label}</text>
+          <text key={`x${i}`} className="x-tick" x={xs(t.at)} y={ty} textAnchor={rotate ? 'end' : 'middle'} fontSize={TICK_FS} fill="var(--muted)"
+            transform={rotate ? `rotate(-${ROTATE} ${xs(t.at)} ${ty})` : undefined}>{t.label}</text>
         ))}
         <line x1={M.l} x2={M.l} y1={M.t} y2={M.t + PH} stroke="var(--line)" />
         <line x1={M.l} x2={W - M.r} y1={M.t + PH} y2={M.t + PH} stroke="var(--line)" />
         {marks}
-        <text x={M.l + PW / 2} y={H - 8} textAnchor="middle" fontSize="13" fill="var(--ink)">{xLabel}</text>
+        <text x={M.l + PW / 2} y={h - 8} textAnchor="middle" fontSize="13" fill="var(--ink)">{xLabel}</text>
         <text x={14} y={M.t + PH / 2} textAnchor="middle" fontSize="13" fill="var(--ink)" transform={`rotate(-90 14 ${M.t + PH / 2})`}>{yLabel}</text>
       </svg>
       {note && <figcaption className="explore-note">{note}</figcaption>}
@@ -76,7 +88,24 @@ type Tick = { at: number; label: string };
 type Model = {
   yTicks: number[]; xTicks: Tick[]; xs: (v: number) => number; ys: (v: number) => number;
   marks: JSX.Element[]; xLabel: string; yLabel: string; note?: string;
+  /** 横軸の文字を回すか。回すときは、下に extra だけ高さを足す */
+  rotate: boolean; extra: number;
 };
+type Base = Omit<Model, 'rotate' | 'extra'>;
+
+/** 横軸の文字が隣の文字の間隔より長ければ回し、回した文字が入るだけ図の下を広げる */
+export function layoutTicks(m: Base): Model {
+  const pos = m.xTicks.map((t) => m.xs(t.at));
+  let gap = PW;
+  for (let i = 1; i < pos.length; i++) gap = Math.min(gap, pos[i] - pos[i - 1]);
+  const widest = Math.max(0, ...m.xTicks.map((t) => labelWidth(t.label)));
+  const rotate = pos.length > 1 && widest + 4 > gap;
+  if (!rotate) return { ...m, rotate, extra: 0 };
+  const r = (ROTATE * Math.PI) / 180;
+  // 軸から下へ：目盛りの文字（回した高さ）＋ 軸の名前
+  const need = 12 + widest * Math.sin(r) + TICK_FS * Math.cos(r) + 28;
+  return { ...m, rotate, extra: Math.max(0, Math.ceil(need - M.b)) };
+}
 
 function linear(d0: number, d1: number, r0: number, r1: number) {
   return (v: number) => (d1 === d0 ? (r0 + r1) / 2 : r0 + ((v - d0) / (d1 - d0)) * (r1 - r0));
@@ -84,13 +113,11 @@ function linear(d0: number, d1: number, r0: number, r1: number) {
 
 export function build(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | null {
   if (rows.length === 0) return null;
-  if (c.kind === 'hist') return buildHist(rows, c.x);
-  if (!c.y) return null;
-  if (c.kind === 'scatter') return buildScatter(rows, c);
-  return buildCategorical(rows, c);
+  const m = c.kind === 'hist' ? buildHist(rows, c.x) : !c.y ? null : c.kind === 'scatter' ? buildScatter(rows, c) : buildCategorical(rows, c);
+  return m && layoutTicks(m);
 }
 
-function buildHist(rows: Row[], x: string): Model | null {
+function buildHist(rows: Row[], x: string): Base | null {
   const vs = rows.map((r) => num(r[x])).filter((v): v is number => v !== null);
   if (vs.length === 0) return null;
   let lo = vs[0], hi = vs[0];
@@ -109,7 +136,7 @@ function buildHist(rows: Row[], x: string): Model | null {
   return { yTicks, xs, ys, marks, xTicks: edges.filter((_, i) => i % step === 0).map((e) => ({ at: e, label: fmt(e) })), xLabel: x, yLabel: '件数' };
 }
 
-function buildScatter(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | null {
+function buildScatter(rows: Row[], c: NonNullable<Pipeline['chart']>): Base | null {
   const pts = rows.map((r) => ({ x: num(r[c.x]), y: num(r[c.y!]), g: c.color ? String(r[c.color] ?? 'NA') : '' }))
     .filter((p): p is { x: number; y: number; g: string } => p.x !== null && p.y !== null);
   if (pts.length === 0) return null;
@@ -131,7 +158,7 @@ function buildScatter(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | n
   };
 }
 
-function buildCategorical(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | null {
+function buildCategorical(rows: Row[], c: NonNullable<Pipeline['chart']>): Base | null {
   const all = rows.map((r) => ({ x: r[c.x], y: num(r[c.y!]) })).filter((p) => p.y !== null) as { x: string | number | null; y: number }[];
   if (all.length === 0) return null;
   const cut = all.length > MAX_BARS && c.kind === 'bar';
@@ -144,7 +171,8 @@ function buildCategorical(rows: Row[], c: NonNullable<Pipeline['chart']>): Model
   const slot = PW / n;
   const xs = (i: number) => M.l + slot * (i + 0.5);
   const label = (v: string | number | null) => (v === null ? 'NA' : String(v));
-  const every = Math.ceil(n / 10);
+  // 棒は1本ずつ名前を付ける（最大 MAX_BARS 本。文字が長ければ回す）。間引くのは日付など順のある軸の折れ線だけ
+  const every = c.kind === 'bar' ? 1 : Math.ceil(n / 10);
   const xTicks = data.map((d, i) => ({ at: i, label: label(d.x) })).filter((_, i) => i % every === 0);
   const base = ys(Math.max(0, yTicks[0]));
   const marks = c.kind === 'bar'

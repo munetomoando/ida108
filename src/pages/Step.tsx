@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { availableIds, catalogStep, loadStep, neighbor, TOTAL_STEPS, weekOf } from '../content/loader';
 import type { Step as StepT } from '../content/types';
+import { fmt } from '../content/format';
 import { doneCount, getProgress, markOpened, recordCheck, saveAnswer, useProgress } from '../store/progress';
 import { saveFigure } from '../store/figures';
 import { prepareR } from '../runtime/grader';
@@ -51,7 +52,7 @@ function useRuntimeNotReady(): boolean {
   return nr;
 }
 
-export const fmt = (a: unknown) => (typeof a === 'number' ? a.toLocaleString('ja-JP') : String(a));
+export { fmt };
 const NO_VALUE = '（R の準備ができていないため、値を表示できません）';
 export const fillResult = (text: string, answer: unknown) => text.replace(/\{\{answer\}\}/g, answer === null || answer === undefined ? NO_VALUE : fmt(answer));
 
