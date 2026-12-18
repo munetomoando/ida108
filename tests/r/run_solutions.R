@@ -9,6 +9,8 @@
 #   4. choice のクイズ：正解がちょうど1つ
 #   5. わざと止まるコードから始めるステップ（下の start_error。例：063 はエラーの文を読んで直す）は、
 #      最初のコードが止まり、エラーの文にまちがえた名前が入っていることを確かめる
+#   6. edit のクイズ：学生がしそうなまちがい（下の must_fail）は check で落ち、
+#      正しい別の書き方（下の must_pass）は check を通ることを確かめる
 suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(jsonlite) })
 
 args <- commandArgs(trailingOnly = TRUE)
@@ -29,6 +31,17 @@ setwd(work_dir)
 
 # 最初のコードがわざとエラーになるステップと、エラーの文に入るはずの文字
 start_error <- list("063" = "night_hour")
+
+# edit のクイズで確かめる書き換え。最初のコード（code）の from を to に1か所置き換えて、学生のコードとして実行する
+#   must_fail：check で落ちる（"fail" になる）はずの書き換え。must_pass：正解として通るはずの別の書き方
+must_fail <- list(
+  "060" = list(c('"S01"', 'S17'), c('"S01"', '"s17"')),
+  "062" = list(c("y = total)", "y = total, color = shift)"), c("y = total)", 'y = total, fill = "shift")'),
+               c("y = total)", "y = total, fill = shif)"))
+)
+must_pass <- list(
+  "062" = list(c("geom_col()", "geom_col(aes(fill = shift))"))
+)
 
 failures <- character()
 fail <- function(id, msg) failures <<- c(failures, paste0(id, ": ", msg))
@@ -63,6 +76,20 @@ for (s in steps) {
     if (!r2$ok) { fail(id, paste("正解のコードがエラーになりました:", r2$status)); next }
     res <- check_exercise("quiz", q$check, q$solution, r2$output)
     if (res != "ok") fail(id, paste("正解のコードで check が通りません:", res))
+    try_edit <- function(ft) {
+      code2 <- sub(ft[1], ft[2], w$code, fixed = TRUE)
+      if (identical(code2, w$code)) { fail(id, paste("書き換えの元が最初のコードにありません:", ft[1])); return(NULL) }
+      r3 <- student(code2)
+      check_exercise("quiz", q$check, code2, r3$output)
+    }
+    for (ft in must_fail[[id]]) {
+      res <- try_edit(ft)
+      if (!is.null(res) && !startsWith(res, "fail")) fail(id, sprintf("「%s」への書き換えが check で落ちません: %s", ft[2], res))
+    }
+    for (ft in must_pass[[id]]) {
+      res <- try_edit(ft)
+      if (!is.null(res) && res != "ok") fail(id, sprintf("「%s」への書き換えが check を通りません: %s", ft[2], res))
+    }
   }
   if (!is.null(q) && identical(q$kind, "choice")) {
     n <- sum(vapply(q$options, function(o) isTRUE(o$correct), logical(1)))

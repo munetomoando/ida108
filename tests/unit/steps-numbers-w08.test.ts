@@ -152,6 +152,12 @@ describe('061 店ごとの人件費の棒グラフ', () => {
     expect(r.slice(0, 3).map((x) => x.store_id)).toEqual(['S17', 'S05', 'S13']);
     expect(r.slice(0, 3).every((x) => area.get(x.store_id) === '駅前')).toBe(true);
   });
+  it('縦軸は scipen で 2000000 のように書き、本文もそれに合わせる', () => {
+    expect(W('061').setup).toContain('options(scipen = 100)');
+    expect(W('062').setup).toContain('options(scipen = 100)');
+    expect(s.result).toContain('縦軸の 2000000 は200万円です');
+    expect(s.result).not.toContain('e+06');
+  });
   it('S17 は 060 の total と night_total の合計と同じ', () => {
     const goal052 = (load('052').work as ExploreWork).goal as Pipeline;
     const b = runPipeline(shifts, { filter: [{ col: 'store_id', op: '==', value: 'S17' }], ...goal052 })[0];

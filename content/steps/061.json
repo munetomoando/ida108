@@ -24,7 +24,7 @@
     "data": [
       "shifts.csv"
     ],
-    "setup": "suppressPackageStartupMessages({library(dplyr); library(ggplot2)})",
+    "setup": "suppressPackageStartupMessages({library(dplyr); library(ggplot2)})\noptions(scipen = 100)",
     "code": "df <- read.csv(\"data/shifts.csv\")\n\nresult <- df |>\n  mutate(h = hours + 0.25 * night_hours) |>\n  mutate(pay = hourly_wage_yen * h) |>\n  group_by(store_id) |>\n  summarise(total = sum(pay, na.rm = TRUE))\n\nggplot(result, aes(x = store_id, y = total)) +\n  geom_col()\n",
     "quiz": {
       "kind": "choice",
@@ -46,7 +46,7 @@
       ]
     }
   },
-  "result": "いちばん高い棒は S17（千葉駅前店・駅前）で、6,771,190円でした。前のステップで出した S17 の total と night_total を足した値と同じです。いちばん低いのは S16（越谷国道4号店・郊外）の 3,262,170円で、S17 のおよそ半分です。上位3店（S17・S05・S13）は、どれも駅前の店でした。（縦軸の 2e+06 は「2 × 10の6乗」、つまり200万円のことです。R は大きな数を、このように短く書いて目盛りにします。）",
+  "result": "いちばん高い棒は S17（千葉駅前店・駅前）で、6,771,190円でした。前のステップで出した S17 の total と night_total を足した値と同じです。いちばん低いのは S16（越谷国道4号店・郊外）の 3,262,170円で、S17 のおよそ半分です。上位3店（S17・S05・S13）は、どれも駅前の店でした。（縦軸の 2000000 は200万円です。）",
   "reveal": "ggplot2 の図は、部品を `+` で重ねて作ります。\n\n- `ggplot(result, aes(x = store_id, y = total))`：図の土台。使う表（result）と、横軸・縦軸にする列を決める。この部分だけを実行すると、軸だけで棒のない図が出る\n- `+ geom_col()`：その上に棒を重ねる\n\ndplyr の行は `|>` でつなぎましたが、ggplot2 の部品は `+` でつなぎます。土台の上に、点や線や題名などの部品を、さらに `+` で足していけます。",
   "name": {
     "term": "レイヤー",
