@@ -68,7 +68,8 @@ async function step002(page: Page) {
   await expect(stage(page, 4)).toContainText('1,500,000円');
   await expect(stage(page, 5)).toContainText('グループ別集計');
   await answerChecks(page, ['store_id', '平均']);
-  await expect(page.locator('.rule-card')).toContainText('分析カード 1');
+  // 第1回の最後のステップは 008 になったので、002 では分析カードは出ない
+  await expect(page.locator('.rule-card')).toHaveCount(0);
 }
 
 test('PC 幅：第1回の 001・002 を最後まで進める', async ({ page }) => {
@@ -113,7 +114,7 @@ test('PC 幅：第8回の 057 を実行すると第1回と同じ表が出て、0
   await expect(stage(page, 4)).toContainText('S17（千葉駅前店・駅前）で 464,281円');
   await expect(stage(page, 5)).toContainText('引数');
   await answerChecks(page, ['filter() の "2025-12-31" を "2025-12-24" にする', 'オフィス街の店を、年末年始の人員を減らす候補にし、ほかの年の同じ時期でも同じか確かめる']);
-  await expect(page.locator('.rule-card')).toContainText('分析カード 8');
+  await expect(page.locator('.rule-card')).toHaveCount(0);
 });
 
 test('390px 幅：001・002 は横にはみ出さずに操作でき、057・058 は PC の案内のうえ確認に答えられる', async ({ page }) => {
@@ -133,6 +134,6 @@ test('390px 幅：001・002 は横にはみ出さずに操作でき、057・058 
   await predictChoice(page, 'オフィス街の店');
   await expect(page.getByText('このステップは PC で開いてください')).toBeVisible();
   await answerChecks(page, ['filter() の "2025-12-31" を "2025-12-24" にする', 'オフィス街の店を、年末年始の人員を減らす候補にし、ほかの年の同じ時期でも同じか確かめる']);
-  await expect(page.locator('.rule-card')).toContainText('分析カード 8');
+  await expect(page.locator('.rule-card')).toHaveCount(0);
   await noPageOverflow(page);
 });

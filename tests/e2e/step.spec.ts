@@ -83,9 +83,12 @@ test('幅 390px で R のステップを開くと PC で開く案内が出て、
   await expect(page.getByText('このステップは完了です。')).toBeVisible();
 });
 
-// いまの weeks.json の題名は 001・002・057・058（すべて教材あり）だけなので、目次にない 003 は「見つかりません」になる。
-// タスク10で全題名が入ったら、003 を開いて「このステップは準備中です。」と出ることの確認に戻す
-test('目次にない番号のステップは「見つかりません」と出る', async ({ page }) => {
+test('目次にあって本体のないステップは「準備中」と出る', async ({ page }) => {
   await page.goto('./#/step/003');
-  await expect(page.getByText('ステップ 003 は見つかりません。')).toBeVisible();
+  await expect(page.getByText('このステップは準備中です。')).toBeVisible();
+});
+
+test('目次にない番号のステップは「見つかりません」と出る', async ({ page }) => {
+  await page.goto('./#/step/999');
+  await expect(page.getByText('ステップ 999 は見つかりません。')).toBeVisible();
 });
