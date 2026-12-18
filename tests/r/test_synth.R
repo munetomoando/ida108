@@ -267,10 +267,15 @@ check("⑥ アンケート：表記をそろえる前とあとで、いちばん
 })
 
 # 第7回：シフト・最低賃金
-check("⑥ シフト：スタッフは番号だけで、時給は最低賃金（実データ）を下回らない", {
+check("⑥ シフト：スタッフは番号だけで、7日以上続けて勤務せず、時給は最低賃金（実データ）を下回らない", {
   sh <- rd_new("shifts_minwage.csv"); s0 <- rd_new("shifts.csv"); mw <- rd_new("min_wage.csv")
   must(!is.null(sh) && !is.null(s0) && !is.null(mw), "データがない")
-  must(all(grepl("^S[0-9]{3}$", s0$staff_id)), "staff_id は S001 の形")
+  must(all(grepl("^ST[0-9]{3}$", s0$staff_id)), "staff_id は ST001 の形（店の S01 と紛らわしくしない）")
+  # 週に1日は休む（労働基準法第35条）：同じスタッフが7日以上続けて勤務しない
+  runs <- s0 |> distinct(staff_id, date) |> arrange(staff_id, date) |> group_by(staff_id) |>
+    mutate(run = cumsum(c(1, diff(as.integer(date)) != 1))) |> count(staff_id, run)
+  cat(sprintf("      いちばん長い連続勤務: %d 日\n", max(runs$n)))
+  must(max(runs$n) <= 6, paste("7日以上続けて勤務するスタッフ:", length(unique(runs$staff_id[runs$n >= 7])), "人"))
   must(nrow(sh) == nrow(s0), "shifts と shifts_minwage の行数が違う")
   must(length(unique(mw$prefecture)) == 47 && !anyNA(mw$min_wage_yen) && all(!is.na(mw$retrieved)), "min_wage.csv は47都道府県で取得日つき")
   # 結合をやり直して確かめる
@@ -329,7 +334,7 @@ check("⑥ competitors.csv が truth.json の競合の出店と一致する", {
 })
 
 # 第12回：人口
-check("⑥ population.csv が1都3県の市区町村を覆い、全店の city を含む", {
+check("⑥ population.csv が1都3県の区市町村だけを覆い（郡・島しょ・政令市の小計なし）、全店の city を含む", {
   pp <- rd_new("population.csv")
   must(!is.null(pp), "データがない")
   must(setequal(unique(pp$prefecture), c("東京都", "神奈川県", "埼玉県", "千葉県")), "都県が1都3県でない")
@@ -338,7 +343,13 @@ check("⑥ population.csv が1都3県の市区町村を覆い、全店の city �
   must(!any(pp$city %in% c("神奈川県横浜市", "神奈川県川崎市", "神奈川県相模原市", "埼玉県さいたま市", "千葉県千葉市")),
        "政令市の合計の行が区と二重に入っている")
   must(all(!is.na(pp$retrieved)), "取得日がない")
-  must(sum(pp$population) > 3.6e7 && sum(pp$population) < 3.9e7, paste("1都3県の人口の合計が不自然:", sum(pp$population)))
+  must(all(grepl("(市|区|町|村)$", pp$municipality)), paste("郡・島しょの小計の行がある:",
+       paste(pp$municipality[!grepl("(市|区|町|村)$", pp$municipality)], collapse = ",")))
+  # 都県の合計は、総務省の Excel（令和8年1月1日、市区町村別・総計）の都県の行の値
+  official <- c(東京都 = 14077553, 神奈川県 = 9194723, 埼玉県 = 7368548, 千葉県 = 6313748)
+  sums <- tapply(pp$population, pp$prefecture, sum)
+  must(all(sums[names(official)] == official), paste("都県の合計が Excel の都県の行と違う:",
+       paste(names(sums), sums, collapse = ", ")))
 })
 
 ng <- sum(results != "ok")

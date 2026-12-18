@@ -123,6 +123,8 @@ truth$survey <- list(
 truth$shifts <- list(
   period = as.character(range(P$shifts$dates)),
   night_premium = P$shifts$night_premium,
+  max_consecutive_days = P$shifts$max_consecutive,
+  staff_id = "ST001〜。店ごと・時間帯ごとに決まったスタッフ。名前は持たない",
   wage_rule = "時給＝その日の都県の最低賃金＋30円＋経験の上乗せ（0〜100円）を10円単位に切り上げ。最低賃金の発効日（東京都・千葉県 2025-10-03、神奈川県 2025-10-04、埼玉県 2025-11-01）に上がる",
   explain = "人件費＝時給×勤務時間＋時給×深夜の時間×0.25。深夜（22〜5時）の割増を忘れると人件費を少なく見積もる"
 )
