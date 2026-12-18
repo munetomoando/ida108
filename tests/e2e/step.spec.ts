@@ -84,7 +84,7 @@ test('幅 390px で R のステップを開くと PC で開く案内が出て、
 });
 
 test('目次にあって本体のないステップは「準備中」と出る', async ({ page }) => {
-  await page.goto('./#/step/003');
+  await page.goto('./#/step/009');
   await expect(page.getByText('このステップは準備中です。')).toBeVisible();
 });
 
