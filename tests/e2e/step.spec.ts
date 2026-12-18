@@ -84,18 +84,25 @@ test('幅 390px で R のステップを開くと PC で開く案内が出て、
   await expect(page.getByText('このステップは完了です。')).toBeVisible();
 });
 
-// weeks.json にあって content/steps に本体のない最初の番号。回の教材が増えても、まだない番号で確かめる。
-// 108 ステップがすべてそろうと見つからずに落ちるので、そのときはこのテストを、目次の番号を消した fixture で確かめる形に書き直す
-const missingId = (): string | undefined => {
-  const cat = JSON.parse(readFileSync('content/weeks.json', 'utf8')) as { weeks: { steps: { id: string }[] }[] };
-  return cat.weeks.flatMap((w) => w.steps.map((s) => s.id)).find((id) => !existsSync(`content/steps/${id}.json`));
-};
-
+// 108 ステップの本体はすべてそろっているので、「準備中」の表示は fixture で確かめる。
+// 開発サーバーが返す src/content/loader.ts から、ステップ 108 の本体の読み込み（import.meta.glob の1項目）を消し、
+// 目次にはあるが本体のないステップを作る
 test('目次にあって本体のないステップは「準備中」と出る', async ({ page }) => {
-  const id = missingId();
-  expect(id, '本体のないステップがありません（108 ステップがそろったら、このテストを書き直す）').toBeDefined();
+  const cat = JSON.parse(readFileSync('content/weeks.json', 'utf8')) as { weeks: { steps: { id: string }[] }[] };
+  const ids = cat.weeks.flatMap((w) => w.steps.map((s) => s.id));
+  expect(ids.every((id) => existsSync(`content/steps/${id}.json`)), '本体のないステップがあります').toBe(true);
+  const id = '108';
+  await page.route('**/src/content/loader.ts*', async (route) => {
+    const res = await route.fetch();
+    const src = await res.text();
+    const entry = new RegExp(`"\\.\\./\\.\\./content/steps/${id}\\.json": \\(\\) => import\\("[^"]+"\\),?`);
+    expect(src, 'loader.ts の import.meta.glob の書き方が変わりました').toMatch(entry);
+    await route.fulfill({ response: res, body: src.replace(entry, '') });
+  });
   await page.goto(`./#/step/${id}`);
   await expect(page.getByText('このステップは準備中です。')).toBeVisible();
+  await page.goto('./#/');
+  await expect(page.getByText(/経営会議で発表し、質問に答える（準備中）/)).toBeVisible();
 });
 
 test('目次にない番号のステップは「見つかりません」と出る', async ({ page }) => {
