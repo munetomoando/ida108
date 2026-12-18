@@ -1,0 +1,96 @@
+{
+  "id": "061",
+  "week": 8,
+  "title": "店ごとの人件費を R で図にする",
+  "request": {
+    "from": "人事部の課長",
+    "text": "課長が言いました。「店長会議では、20店の人件費を一目で比べられる図がほしい。」\n\n下のコードは、深夜の割増を入れた時間 h（第7回のステップ56と同じ、h ＝ hours ＋ 0.25 × night_hours）に時給をかけて pay を作り、店ごとに合計した表を result という名前で残してから、棒グラフにします。「実行」を押して図を見てください。"
+  },
+  "predict": [
+    {
+      "id": "p1",
+      "type": "choice",
+      "prompt": "3か月の人件費がいちばん多い店は、どの立地の店だと思いますか。",
+      "options": [
+        "駅前の店",
+        "オフィス街の店",
+        "住宅地の店",
+        "郊外の店"
+      ]
+    }
+  ],
+  "work": {
+    "type": "r",
+    "data": [
+      "shifts.csv"
+    ],
+    "setup": "suppressPackageStartupMessages({library(dplyr); library(ggplot2)})",
+    "code": "df <- read.csv(\"data/shifts.csv\")\n\nresult <- df |>\n  mutate(h = hours + 0.25 * night_hours) |>\n  mutate(pay = hourly_wage_yen * h) |>\n  group_by(store_id) |>\n  summarise(total = sum(pay, na.rm = TRUE))\n\nggplot(result, aes(x = store_id, y = total)) +\n  geom_col()\n",
+    "quiz": {
+      "kind": "choice",
+      "question": "図の中の棒を描いているのは、コードのどの部分ですか。",
+      "options": [
+        {
+          "text": "`geom_col()`",
+          "correct": true,
+          "why": "geom_col() が、result の値の高さの棒を描きます。"
+        },
+        {
+          "text": "`ggplot(result, aes(x = store_id, y = total))`",
+          "why": "この部分は図の土台です。使う表と、横軸・縦軸にする列を決めますが、棒は描きません。"
+        },
+        {
+          "text": "`summarise(total = sum(pay, na.rm = TRUE))`",
+          "why": "この行は、店ごとの合計の表を作るところです。図はまだ描きません。"
+        }
+      ]
+    }
+  },
+  "result": "いちばん高い棒は S17（千葉駅前店・駅前）で、6,771,190円でした。前のステップで出した S17 の total と night_total を足した値と同じです。いちばん低いのは S16（越谷国道4号店・郊外）の 3,262,170円で、S17 のおよそ半分です。上位3店（S17・S05・S13）は、どれも駅前の店でした。（縦軸の 2e+06 は「2 × 10の6乗」、つまり200万円のことです。R は大きな数を、このように短く書いて目盛りにします。）",
+  "reveal": "ggplot2 の図は、部品を `+` で重ねて作ります。\n\n- `ggplot(result, aes(x = store_id, y = total))`：図の土台。使う表（result）と、横軸・縦軸にする列を決める。この部分だけを実行すると、軸だけで棒のない図が出る\n- `+ geom_col()`：その上に棒を重ねる\n\ndplyr の行は `|>` でつなぎましたが、ggplot2 の部品は `+` でつなぎます。土台の上に、点や線や題名などの部品を、さらに `+` で足していけます。",
+  "name": {
+    "term": "レイヤー",
+    "en": "layer",
+    "definition": "ggplot2 で、土台の上に `+` で重ねていく図の部品の1枚1枚。棒（geom_col）、点（geom_point）、線（geom_line）などがあり、重ねた順に描かれる。",
+    "job": "経営企画やマーケティングの担当者が、売上の棒グラフに目標の線を重ねるなど、1枚の図に情報を足して会議の資料を作るときに使う。"
+  },
+  "check": [
+    {
+      "question": "`ggplot(result, aes(x = store_id, y = total))` の部分だけを実行すると、どうなりますか。",
+      "options": [
+        {
+          "text": "軸はあるが、棒のない図が出る",
+          "correct": true,
+          "why": "土台だけでは、何を描くかが決まっていません。`+ geom_col()` を重ねて、はじめて棒が出ます。"
+        },
+        {
+          "text": "棒グラフがそのまま出る",
+          "why": "棒を描くのは geom_col() です。土台だけでは棒は出ません。"
+        },
+        {
+          "text": "表が出る",
+          "why": "ggplot() は図を作る関数です。表は出ません。"
+        }
+      ]
+    },
+    {
+      "question": "この図から、人事部としての考え方で最も適切なのはどれですか。",
+      "options": [
+        {
+          "text": "人件費の多い店は勤務の数も多いので、人件費だけで削る店を決めず、売上と並べて比べる",
+          "correct": true,
+          "why": "S17 は勤務が多く、大晦日の売上もいちばん多い店でした（ステップ58）。忙しい店に人を多く置くのは当然で、人件費が多すぎるかは売上と並べて判断します。"
+        },
+        {
+          "text": "S17 の人件費がいちばん多いので、S17 の人員を減らす",
+          "why": "人件費の多さだけでは、人が多すぎるのかは分かりません。忙しい店なら、減らすと店が回らなくなります。"
+        },
+        {
+          "text": "棒の高さが同じくらいの店は、時給も同じだと分かる",
+          "why": "棒は時給×時間の合計です。時給が高くて勤務が少ない店と、時給が低くて勤務が多い店が、同じ高さになることがあります。"
+        }
+      ]
+    }
+  ],
+  "card": null
+}

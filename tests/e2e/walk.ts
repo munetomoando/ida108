@@ -40,7 +40,7 @@ export const stage = (page: Page, no: number) => page.locator(`.step-stage-${no}
 async function answerPredictions(page: Page, step: Step, opts: WalkOptions) {
   for (const p of step.predict) {
     const box = stage(page, 2).locator('.exercise:not(.is-answered)').first();
-    await expect(box.locator('.decide-prompt')).toContainText(p.prompt.replace(/\*\*/g, '').slice(0, 10));
+    await expect(box.locator('.decide-prompt')).toContainText(p.prompt.replace(/\*\*|`/g, '').slice(0, 10));
     const given = opts.predict?.[p.id];
     if (p.type === 'choice') {
       const idx = typeof given === 'string' ? p.options.indexOf(given) : (given ?? 0);

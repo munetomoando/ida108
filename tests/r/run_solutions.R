@@ -7,6 +7,8 @@
 #   2. edit のクイズ：正解（solution）を学生のコードとして実行すると check が通る
 #   3. edit のクイズ：最初のコードのままでは check が通らない（書き換えないと正解にならない）
 #   4. choice のクイズ：正解がちょうど1つ
+#   5. わざと止まるコードから始めるステップ（下の start_error。例：063 はエラーの文を読んで直す）は、
+#      最初のコードが止まり、エラーの文にまちがえた名前が入っていることを確かめる
 suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(jsonlite) })
 
 args <- commandArgs(trailingOnly = TRUE)
@@ -24,6 +26,9 @@ work_dir <- file.path(tempdir(), "ids108-run")
 dir.create(work_dir, showWarnings = FALSE)
 if (!file.exists(file.path(work_dir, "data"))) invisible(file.symlink(file.path(root, "public/data"), file.path(work_dir, "data")))
 setwd(work_dir)
+
+# 最初のコードがわざとエラーになるステップと、エラーの文に入るはずの文字
+start_error <- list("063" = "night_hour")
 
 failures <- character()
 fail <- function(id, msg) failures <<- c(failures, paste0(id, ": ", msg))
@@ -45,7 +50,10 @@ for (s in steps) {
   }
 
   r <- student(w$code)
-  if (!r$ok) { fail(id, paste("最初のコードがエラーになりました:", r$status)); next }
+  if (!is.null(start_error[[id]])) {
+    if (r$ok) fail(id, "最初のコードがエラーになるはずですが、止まらずに動きました")
+    else if (!grepl(start_error[[id]], r$status, fixed = TRUE)) fail(id, paste("エラーの文に", start_error[[id]], "が入っていません:", r$status))
+  } else if (!r$ok) { fail(id, paste("最初のコードがエラーになりました:", r$status)); next }
   if (!is.null(w$answerFrom) && answer_value(w$answerFrom) == "null") fail(id, "answerFrom の値が出ません")
 
   if (!is.null(q) && identical(q$kind, "edit")) {
