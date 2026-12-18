@@ -82,7 +82,7 @@ describe('049 1日の勤務の数', () => {
     expect(s.result).toContain('91日の合計は634回分');
     expect(Math.round(634 / 91)).toBe(7);
   });
-  it('同じ人は1日に1回だけ。S01 は17人で1人あたり約37日。全店で7日続けて勤務した人はいない（最長6日）', () => {
+  it('同じ人は1日に1回だけ。S01 は17人で1人あたり約37日。date（勤務を始めた日）で数えると最長6日。深夜の勤務は翌朝まで続くことも書き添える', () => {
     const perDay = runPipeline(shifts, { group: ['date', 'staff_id'], summarize: [N] });
     expect(perDay.every((r) => r.n === 1)).toBe(true);
     const staff = runPipeline(shifts, { filter: [eq('store_id', 'S01')], group: ['staff_id'], summarize: [N] });
@@ -103,7 +103,9 @@ describe('049 1日の勤務の数', () => {
       }
     }
     expect(longest).toBe(6);
-    expect(s.reveal).toContain('最長6日');
+    expect(s.reveal).toContain('date（勤務を始めた日）で数えると、全店のどのスタッフも、続けて勤務したのは最長6日');
+    expect(s.reveal).toContain('勤務の終わりの時刻まで見て確かめる必要があります');
+    expect(s.reveal).not.toContain('7日続けて勤務した人はいません');
   });
 });
 
@@ -195,7 +197,7 @@ describe('053 1都3県の最低賃金', () => {
     expect(s.request.text).toContain('2002〜2026年度の47都道府県');
     expect(s.request.text).toContain('2026年12月18日取得');
   });
-  it('2025年度：東京都1,226円（10月3日）・神奈川県1,225円（10月4日）・埼玉県1,141円（11月1日）・千葉県1,140円（10月3日）。最低は1,023円', () => {
+  it('2025年度：東京都1,226円（10月3日）・神奈川県1,225円（10月4日）・埼玉県1,141円（11月1日）・千葉県1,140円（10月3日）。最低は3県の1,023円', () => {
     expect(g).toHaveLength(47);
     expect([g[0].prefecture, g[0].min_wage_yen, g[0].effective_date]).toEqual(['東京都', 1226, '2025-10-03']);
     expect(s.result).toContain('東京都の{{answer}}円で、2025年10月3日から');
@@ -208,7 +210,8 @@ describe('053 1都3県の最低賃金', () => {
     }
     const low = Number(g[g.length - 1].min_wage_yen);
     expect(low).toBe(1023);
-    expect(s.result).toContain('1,023円で、東京都とは203円の差');
+    expect(g.filter((r) => r.min_wage_yen === low)).toHaveLength(3);
+    expect(s.result).toContain('いちばん低いのは3つの県で1,023円、東京都とは203円の差');
     expect(1226 - low).toBe(203);
     expect(1226 - 1141).toBe(85);
     expect(s.reveal).toContain('東京都と埼玉県で85円の差');
@@ -292,7 +295,7 @@ describe('055 平均の時給の動き', () => {
     expect(s.result).toContain('9月の約1,214円から11月の約1,277円へ、約63円上がりました');
     expect(yen0(monthMean('10'))).toBe('約1,259円');
     expect(s.reveal).toContain('約1,259円');
-    expect(s.check[0].question).toContain('約1,259円）が、9月（約1,214円）と11月（約1,277円）');
+    expect(s.check[0].question).toContain('約1,259円）が、9月（約1,214円）と11月（約1,277円）の間の値');
   });
   it('時給の決まり：最低賃金＋30円＋0〜100円を10円単位に切り上げ（gap は30〜139円）', () => {
     for (const r of smw) {
