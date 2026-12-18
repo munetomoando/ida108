@@ -19,9 +19,21 @@ export function niceTicks(min: number, max: number, n: number): number[] {
 
 const W = 640, H = 360, M = { l: 64, r: 16, t: 16, b: 56 };
 const PW = W - M.l - M.r, PH = H - M.t - M.b;
-const COLORS = ['var(--accent)', 'var(--coral)', 'var(--pass-fill)', 'var(--yellow)', '#7a5cff', '#1d2140'];
+const COLORS = ['var(--accent)', 'var(--coral)', 'var(--pass-fill)', 'var(--yellow)', 'var(--accent-deep)', 'var(--ink)'];
 const MAX_POINTS = 3000;
 const MAX_BARS = 30;
+
+/** 最小と最大。点が非常に多くても引数の上限に当たらないよう、ループで求める */
+export function minMax(vs: number[]): [number, number] {
+  let lo = Infinity, hi = -Infinity;
+  for (const v of vs) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  return [lo, hi];
+}
+
+/** SVG の文字列にある var(--名前) を実際の色に置き換える（単体の SVG ファイルでは CSS 変数が解決できないため） */
+export function inlineCssVars(svg: string, resolve: (name: string) => string): string {
+  return svg.replace(/var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)/g, (_, name: string) => resolve(name) || 'currentColor');
+}
 
 const fmt = (v: number) => (Math.abs(v) >= 10000 ? v.toLocaleString('ja-JP') : String(Number(v.toPrecision(6))));
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -38,7 +50,7 @@ const Chart = forwardRef<SVGSVGElement, Props>(function Chart({ rows, chart }, r
   return (
     <figure className="chart">
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${yLabel}と${xLabel}のグラフ`} xmlns="http://www.w3.org/2000/svg" className="chart-svg">
-        <rect x="0" y="0" width={W} height={H} fill="var(--surface, #fff)" />
+        <rect x="0" y="0" width={W} height={H} fill="var(--surface)" />
         {yTicks.map((t) => (
           <g key={`y${t}`}>
             <line x1={M.l} x2={W - M.r} y1={ys(t)} y2={ys(t)} stroke="var(--line-soft)" />
@@ -70,7 +82,7 @@ function linear(d0: number, d1: number, r0: number, r1: number) {
   return (v: number) => (d1 === d0 ? (r0 + r1) / 2 : r0 + ((v - d0) / (d1 - d0)) * (r1 - r0));
 }
 
-function build(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | null {
+export function build(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | null {
   if (rows.length === 0) return null;
   if (c.kind === 'hist') return buildHist(rows, c.x);
   if (!c.y) return null;
@@ -103,8 +115,10 @@ function buildScatter(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | n
   if (pts.length === 0) return null;
   const stride = Math.max(1, Math.ceil(pts.length / MAX_POINTS));
   const shown = pts.filter((_, i) => i % stride === 0);
-  const xt = niceTicks(Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x)), 6);
-  const yTicks = niceTicks(Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y)), 5);
+  const [x0, x1] = minMax(pts.map((p) => p.x));
+  const [y0, y1] = minMax(pts.map((p) => p.y));
+  const xt = niceTicks(x0, x1, 6);
+  const yTicks = niceTicks(y0, y1, 5);
   const xs = linear(xt[0], xt[xt.length - 1], M.l, M.l + PW);
   const ys = linear(yTicks[0], yTicks[yTicks.length - 1], M.t + PH, M.t);
   const groups = [...new Set(shown.map((p) => p.g))];
@@ -122,7 +136,8 @@ function buildCategorical(rows: Row[], c: NonNullable<Pipeline['chart']>): Model
   if (all.length === 0) return null;
   const cut = all.length > MAX_BARS && c.kind === 'bar';
   const data = cut ? all.slice(0, MAX_BARS) : all.length > MAX_POINTS ? all.filter((_, i) => i % Math.ceil(all.length / MAX_POINTS) === 0) : all;
-  const ymax = Math.max(...data.map((d) => d.y)), ymin = Math.min(0, ...data.map((d) => d.y));
+  const [lo, ymax] = minMax(data.map((d) => d.y));
+  const ymin = Math.min(0, lo);
   const yTicks = niceTicks(ymin, ymax, 5);
   const ys = linear(yTicks[0], yTicks[yTicks.length - 1], M.t + PH, M.t);
   const n = data.length;

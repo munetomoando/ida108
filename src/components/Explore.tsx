@@ -3,7 +3,7 @@ import type { ExploreWork } from '../content/types';
 import { parseCsv } from '../explore/csv';
 import { runPipeline, samePipeline } from '../explore/pipeline';
 import type { Cell, Pipeline, Row } from '../explore/pipeline';
-import Chart from './Chart';
+import Chart, { inlineCssVars } from './Chart';
 import DataTable from './DataTable';
 import PipelineEditor from './PipelineEditor';
 import RPeek from './RPeek';
@@ -76,7 +76,8 @@ export default function Explore({ work, onDone, onFigure }: Props) {
   const saveFigure = () => {
     const svg = svgRef.current;
     if (!svg || !onFigure) return;
-    onFigure(new XMLSerializer().serializeToString(svg));
+    const css = getComputedStyle(svg);
+    onFigure(inlineCssVars(new XMLSerializer().serializeToString(svg), (n) => css.getPropertyValue(n).trim()));
     setSaved(true);
   };
 

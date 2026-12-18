@@ -23,3 +23,26 @@ describe('niceTicks', () => {
     expect(niceTicks(-45, 55, 5)).toEqual([-60, -40, -20, 0, 20, 40, 60]);
   });
 });
+
+import { build, inlineCssVars, minMax } from '../../src/components/Chart';
+
+describe('点が非常に多いとき', () => {
+  it('minMax は 30 万件でも落ちない', () => {
+    const vs = Array.from({ length: 300_000 }, (_, i) => i - 5);
+    expect(minMax(vs)).toEqual([-5, 299_994]);
+  });
+  it('散布図のモデルは 30 万点でも RangeError にならない', () => {
+    const rows = Array.from({ length: 300_000 }, (_, i) => ({ a: i, b: i % 977 }));
+    expect(() => build(rows, { kind: 'scatter', x: 'a', y: 'b' })).not.toThrow();
+  });
+});
+
+describe('inlineCssVars', () => {
+  it('var(...) を実色に置き換え、var( が残らない', () => {
+    const svg = '<rect fill="var(--accent)" stroke="var(--line, #000)"/><circle fill="var(--surface)"/>';
+    const out = inlineCssVars(svg, (n) => ({ '--accent': '#2747d6', '--line': '#1d2140', '--surface': '#ffffff' })[n] ?? '');
+    expect(out).not.toContain('var(');
+    expect(out).toContain('fill="#2747d6"');
+    expect(out).toContain('stroke="#1d2140"');
+  });
+});
