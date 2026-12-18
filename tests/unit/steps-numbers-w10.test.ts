@@ -163,6 +163,10 @@ describe('077 差の幅', () => {
     expect((ci.lo / S.no * 100).toFixed(1)).toBe('7.2');
     expect((ci.hi / S.no * 100).toFixed(1)).toBe('10.5');
     expect(s.reveal).toContain('おおよそ7.2%〜10.5%');
+    expect(s.reveal).toContain('「約8.8%（幅は約7%〜10.5%）」');
+    expect(s.name?.job).toContain('「幅は約7%〜10.5%」');
+    expect(s.reveal).toContain('これほど以上に大きな差がたまたま出る確からしさ');
+    expect(allText(s)).not.toMatch(/約7%?〜10%/);
     expect(ci.lo).toBeGreaterThan(0);
   });
   it('来店回数：0.2079639〜0.3034361、平均 3.2784 と 3.0227、約8.5%', () => {
@@ -242,6 +246,9 @@ describe('079 広告費と粗利', () => {
   it('広告費と粗利率は架空・仮定だと書く', () => {
     expect(s.request.text).toContain('教材用に作った架空の見積もり');
     expect(s.request.text).toContain('教材用の仮定として、粗利は売上の30%');
+    // 広告を出す人数は今回と同じ2万人（コードの extra * 20000 と合わせる）
+    expect(s.request.text).toContain('今回と同じ広告ありの群の2万人に、次の2週間も広告を出すなら、広告費は200万円');
+    expect(W('079').code).toContain('extra * 20000');
   });
 });
 
@@ -252,6 +259,10 @@ describe('080 まとめと分析カード', () => {
     expect(s.result).toContain(`約${yen(S.no)}円`);
     expect(Math.round(diff / S.no * 100)).toBeLessThan(10);
     for (const t of ['約173円（約8.8%）', '約141円〜205円', '約45%', '約347万円', '約104万円']) expect(s.reveal).toContain(t);
+  });
+  it('効果は「あったと考えられる」と書き、言い切らない', () => {
+    expect(allText(s)).not.toContain('効果はありました');
+    expect(s.reveal).toContain('広告の効果があったと考えられます');
   });
   it('分析カード', () => {
     expect(s.card).toBe('広告の効果は、見せた群と見せない群を無作為に分けて比べると、因果として言える。');
