@@ -67,6 +67,21 @@ describe('回の作り', () => {
   });
 });
 
+describe('106 図の題と軸の名前の直し方', () => {
+  it('096 の図には題も labs() もなく、最後の行は geom_col()。106 は labs() を足す例を示す', () => {
+    const code = (load('096').work as { code: string }).code;
+    expect(code).not.toContain('labs(');
+    expect(code.trimEnd().endsWith('geom_col()')).toBe(true);
+    expect(code).toContain('aes(x = score, y = city');
+    expect(load('106').reveal).toContain('`geom_col()` のあとに、ステップ99と同じように `labs()` を足して');
+    expect(load('106').reveal).toContain('+ labs(title = "駅前の中野区と立川市の点数が高い", x = "点数", y = "候補地")');
+  });
+  it('市川市はすでに 095・096 の候補', () => {
+    expect((load('096').work as { code: string }).code).toContain('千葉県市川市');
+    expect(JSON.stringify(load('106').check)).toContain('人口の多い千葉県市川市も、調べ始める候補に加える');
+  });
+});
+
 describe('第12回の数字（例のグループの課題）', () => {
   it('20店・2年分（731日）。駅前は6店、住宅地は6店', () => {
     expect(stores).toHaveLength(20);
