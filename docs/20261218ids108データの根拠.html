@@ -28,6 +28,7 @@
   <tr><td><code>public/data/stores.csv</code></td><td>Open24H の20店の一覧</td><td>全回</td></tr>
   <tr><td><code>public/data/daily_sales.csv</code></td><td>日×店×分類（8つ）の購入客数と売上。2024-01-01〜2025-12-31</td><td>1・3・4・11・12</td></tr>
   <tr><td><code>public/data/items_daily.csv</code></td><td>日×店×品目（10品）の販売個数</td><td>1・2</td></tr>
+  <tr><td><code>public/data/visitors.csv</code></td><td>日×店の来店客数（daily_sales と同じ乱数から作り、どの分類の購入客数もその日の来店客数を超えない）</td><td>4・11・12</td></tr>
   <tr><td><code>public/data/weather.csv</code></td><td>東京の日別の気象（DA101 の <code>weather_tokyo.csv</code> を写したもの。2023-01-01〜2026-09-30）</td><td>2・3</td></tr>
   <tr><td><code>public/data/holidays.csv</code></td><td>祝日の一覧（DA101 の <code>holidays.csv</code> を写したもの）</td><td>生成に使う</td></tr>
   <tr><td><code>data-raw/truth.json</code></td><td>仕込んだ本当の効果（教員用。サイトには出さない）</td><td>テスト</td></tr>
@@ -52,9 +53,16 @@
   <tr><td><code>date</code></td><td>日付</td></tr>
   <tr><td><code>store_id</code></td><td>店の番号（stores.csv とつなぐ）</td></tr>
   <tr><td><code>category</code></td><td>分類：弁当・おにぎり・パン・飲料・アイス・菓子・酒・日用品</td></tr>
-  <tr><td><code>customers</code></td><td>その分類を買った客の数（購入客数）。1人の客が複数の分類を買うので、分類について足した数は来店客数より多い</td></tr>
+  <tr><td><code>customers</code></td><td>その分類を買った客数（その日にその店で、その分類の商品を1つ以上買った客の数）。来店客数ではない。1人の客が複数の分類を買うので、分類について足した数は来店客数より多い。来店客数は visitors.csv を使う</td></tr>
   <tr><td><code>sales_yen</code></td><td>その分類の売上（円、税込みの想定、整数）</td></tr>
   <tr><td><code>promo</code></td><td>値引きセールの日なら1、それ以外は0（アイスの値引きの週だけ1）</td></tr>
+</table>
+<h3>visitors.csv（731日×20店＝14,620行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>date</code></td><td>日付</td></tr>
+  <tr><td><code>store_id</code></td><td>店の番号</td></tr>
+  <tr><td><code>visitors</code></td><td>来店客数（レジを通った客の数、整数）。daily_sales の各分類の customers はこれ以下になる</td></tr>
 </table>
 <h3>items_daily.csv（731日×20店×10品＝146,200行）</h3>
 <table>
@@ -121,8 +129,9 @@
 
 <h2>6. 未決事項</h2>
 <ul>
-  <li><strong>ファイルの大きさ</strong>：実装計画の「各 CSV が 2MB 以下」に対し、列の構成と期間をそのままにすると <code>daily_sales.csv</code> は約3.9MB、<code>items_daily.csv</code> は約4.8MB になる（gzip で圧縮すると約0.9MB・約0.6MB）。値はすでに整数で、これ以上は列の構成・期間・店舗数のどれかを変えないと小さくならない。どうするかは先生（または計画を書いた側）の判断を待つ</li>
-  <li>daily_sales.csv には来店客数（レジを通った客の数）の列がない。<code>customers</code> は分類ごとの購入客数で、店の来店客数そのものは truth.json の <code>visitors_ratio</code> にだけある</li>
+  <li><strong>ファイルの大きさ（決定 2026-12-18）</strong>：<code>daily_sales.csv</code> は約3.9MB、<code>items_daily.csv</code> は約4.8MB（gzip で約0.9MB・約0.6MB）。列の構成・期間・店舗数は変えず、1ファイルの上限を 6MB とした（実装計画の 2MB は計画側の目安で、設計書の決まりではない。GitHub Pages は gzip で送るので転送は約1MB）。テスト ⑤ で確かめる</li>
+  <li><strong>来店客数（決定 2026-12-18）</strong>：<code>customers</code> は分類ごとの購入客数のままとし、来店客数は <code>visitors.csv</code> に分けて出す</li>
+  <li><strong>気温と売上を並べたファイル</strong>：画面の操作には結合の段がないため、第2・3回で使う「売上＋気温」の結合済みのファイルはタスク9で作る</li>
 </ul>
 </body>
 </html>

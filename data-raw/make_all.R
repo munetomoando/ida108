@@ -1,7 +1,7 @@
 # Open24H の合成データを一式作り直す。ids108 のフォルダで実行する。
 #   Rscript data-raw/make_all.R
 # 入力：public/data/weather.csv（気象庁・東京。DA101 の weather_tokyo.csv を写したもの）、public/data/holidays.csv（内閣府）
-# 出力：public/data/stores.csv・daily_sales.csv・items_daily.csv、data-raw/truth.json（教員用。サイトには出さない）
+# 出力：public/data/stores.csv・daily_sales.csv・items_daily.csv・visitors.csv、data-raw/truth.json（教員用。サイトには出さない）
 suppressPackageStartupMessages({
   library(dplyr)
   library(readr)
@@ -21,6 +21,7 @@ d <- make_days(P, w, h)
 promo_weeks <- pick_promo_weeks(P, d)
 cm <- make_customer_mu(P, st, d)
 cm$cust <- cm$mu * exp(rnorm(nrow(cm), 0, P$customer_sd))   # 店×日の来店客数（日々の揺れを乗せる）
+cm$visitors <- as.integer(round(cm$cust))                      # visitors.csv に出す来店客数
 
 ds <- make_daily_sales(P, st, cm, promo_weeks)
 it <- make_items_daily(P, cm, promo_weeks)
@@ -28,6 +29,7 @@ it <- make_items_daily(P, cm, promo_weeks)
 write_csv(st |> select(store_id, store_name, city, area_type, open_date, floor_m2), "public/data/stores.csv")
 write_csv(ds, "public/data/daily_sales.csv")
 write_csv(it, "public/data/items_daily.csv")
+write_csv(cm |> select(date, store_id, visitors) |> arrange(date, store_id), "public/data/visitors.csv")
 
 # ---- 教員用の答え（乱数を使わない期待値から計算する） ----
 eb <- expected_buyers(P, cm, promo_weeks, with_promo = FALSE)
@@ -67,7 +69,7 @@ truth <- list(
     sales_ratio = ratio(by_area$s, by_area$area_type),
     visitors_ratio = ratio(visitors$v, visitors$area_type),
     weekday_base_visitors = lapply(P$area, function(a) a$base),
-    explain = "customers_ratio は daily_sales の customers（分類ごとの購入客数）を店×日で足した平均の比、sales_ratio は売上の比、visitors_ratio は来店客数（データには出さない）の比。いずれも住宅地を1とする期待値"
+    explain = "customers_ratio は daily_sales の customers（分類ごとの購入客数）を店×日で足した平均の比、sales_ratio は売上の比、visitors_ratio は来店客数（visitors.csv）の期待値の比。いずれも住宅地を1とする期待値"
   )
 )
 write_json(truth, "data-raw/truth.json", auto_unbox = TRUE, pretty = TRUE, digits = NA)
@@ -75,5 +77,5 @@ write_json(truth, "data-raw/truth.json", auto_unbox = TRUE, pretty = TRUE, digit
 cat("stores:", nrow(st), " daily_sales:", nrow(ds), " items_daily:", nrow(it), "\n")
 cat("promo weeks:", as.character(promo_weeks), "\n")
 cat(sprintf("promo_confound（期待値）: %.3f\n", confound))
-for (f in c("stores.csv", "daily_sales.csv", "items_daily.csv", "weather.csv", "holidays.csv"))
+for (f in c("stores.csv", "daily_sales.csv", "items_daily.csv", "visitors.csv", "weather.csv", "holidays.csv"))
   cat(sprintf("%-16s %.2f MB\n", f, file.size(file.path("public/data", f)) / 1024^2))

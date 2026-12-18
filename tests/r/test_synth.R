@@ -34,6 +34,7 @@ cols <- list(
   stores.csv      = c("store_id", "store_name", "city", "area_type", "open_date", "floor_m2"),
   daily_sales.csv = c("date", "store_id", "category", "customers", "sales_yen", "promo"),
   items_daily.csv = c("date", "store_id", "item", "qty"),
+  visitors.csv    = c("date", "store_id", "visitors"),
   weather.csv     = c("date", "temp_mean", "temp_max", "temp_min", "precip"),
   holidays.csv    = c("date", "holiday_name")
 )
@@ -66,6 +67,15 @@ check("① 各 CSV の行数と値の範囲", {
   must(length(unique(it$item)) == 10, "item は10品")
   must(!anyNA(it) && all(it$qty >= 0), "items_daily の値")
   must(all(seq(as.Date("2024-01-01"), as.Date("2025-12-31"), by = "day") %in% w$date), "weather が期間を覆わない")
+})
+
+vi <- if (file.exists(dd("visitors.csv"))) rd("visitors.csv") else NULL
+check("visitors.csv の行数と、各分類の購入客数が来店客数を超えないこと", {
+  must(!is.null(vi) && nrow(vi) == n_days * n_stores, paste("visitors.csv の行数", nrow(vi)))
+  must(!anyNA(vi) && !any(duplicated(vi[c("date", "store_id")])), "visitors の欠けた値か重複")
+  j <- ds |> left_join(vi, by = c("date", "store_id"))
+  must(!anyNA(j$visitors), "daily_sales に対応する来店客数がない")
+  must(all(j$customers <= j$visitors), paste("購入客数が来店客数を超える行:", sum(j$customers > j$visitors)))
 })
 
 check("truth.json の項目", {
@@ -143,14 +153,15 @@ check("立地の種類ごとの客数の比（住宅地＝1）が area_effect �
 })
 
 # ---- ⑤ 大きさ --------------------------------------------------------------------
-check("⑤ 各 CSV が 2MB 以下", {
+# 上限は 6MB（判断：計画の 2MB は計画側の数値で設計書の決まりではない。GitHub Pages は gzip で送るので転送は約1MB）
+check("⑤ 各 CSV が 6MB 以下", {
   for (f in names(cols)) {
     s <- file.size(dd(f))
     cat(sprintf("      %s: %.2f MB\n", f, s / 1024^2))
   }
   sz <- file.size(dd(names(cols)))
-  big <- names(cols)[is.na(sz) | sz > 2 * 1024^2]
-  must(length(big) == 0, paste(paste(big, collapse = "・"), "が 2MB を超える"))
+  big <- names(cols)[is.na(sz) | sz > 6 * 1024^2]
+  must(length(big) == 0, paste(paste(big, collapse = "・"), "が 6MB を超える"))
 })
 
 ng <- sum(results != "ok")

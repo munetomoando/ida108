@@ -119,7 +119,7 @@ make_daily_sales <- function(P, st, cm, promo_weeks) {
     promo <- as.integer(cat == P$promo_category & cm$date %in% promo_dates)
     rate <- category_rate(P, cat, cm, promo_dates)
     buyers_mu <- cust * rate * (1 + P$promo_lift * promo)
-    buyers <- rnbinom(nrow(cm), size = P$cat_nb_size, mu = buyers_mu)
+    buyers <- pmin(rnbinom(nrow(cm), size = P$cat_nb_size, mu = buyers_mu), cm$visitors)  # 来店客数を超えない
     spend <- P$categories$spend[k] * unname(ticket) * exp(rnorm(nrow(cm), 0, P$spend_sd))
     out[[k]] <- data.frame(date = cm$date, store_id = cm$store_id, category = cat,
                            customers = as.integer(buyers), sales_yen = as.integer(round(buyers * spend)),

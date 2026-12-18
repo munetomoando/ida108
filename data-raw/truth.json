@@ -59,6 +59,6 @@
       "住宅地": 720,
       "郊外": 640
     },
-    "explain": "customers_ratio は daily_sales の customers（分類ごとの購入客数）を店×日で足した平均の比、sales_ratio は売上の比、visitors_ratio は来店客数（データには出さない）の比。いずれも住宅地を1とする期待値"
+    "explain": "customers_ratio は daily_sales の customers（分類ごとの購入客数）を店×日で足した平均の比、sales_ratio は売上の比、visitors_ratio は来店客数（visitors.csv）の期待値の比。いずれも住宅地を1とする期待値"
   }
 }
