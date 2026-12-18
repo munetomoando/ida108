@@ -35,6 +35,12 @@ jobs:
         run: Rscript tests/r/run_solutions.R
       - name: 合成データの効果の再現
         run: Rscript tests/r/test_synth.R
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: 画面の操作と R のコードの結果の一致（R がなければ失敗にする）
+        run: npx vitest run tests/unit/pipeline-parity.test.ts
+        env: { IDS108_REQUIRE_R: '1' }
 
   build:
     needs: r-tests
@@ -45,6 +51,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: public/webr-repo
+          key: webr-repo-${{ hashFiles('content/packages.json', 'package-lock.json') }}
       - run: npm test
       # npm run build は、教材の検証（validate）→ webR 本体とパッケージの同梱（scripts/vendor-webr.mjs）→ 型検査 → ビルドの順に行う
       - run: npm run build
@@ -60,6 +70,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: public/webr-repo
+          key: webr-repo-${{ hashFiles('content/packages.json', 'package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4

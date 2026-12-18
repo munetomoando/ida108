@@ -8,11 +8,21 @@ import { pipelineToR } from '../../src/explore/toR';
 import { parseCsv } from '../../src/explore/csv';
 
 // JS の結果と、pipelineToR が作った R のコードを Rscript で動かした結果が一致するかを確かめる。
-// Rscript がないとき、または dplyr・ggplot2・jsonlite が入っていないとき（CI のビルドなど）は飛ばす。
+// Rscript がないとき、または dplyr・ggplot2・jsonlite が入っていないとき（CI の build ジョブなど）は飛ばす。
+// ただし環境変数 IDS108_REQUIRE_R=1 のとき（CI の r-tests ジョブ）は、飛ばさずに失敗にする。
+// IDS108_RSCRIPT で使う Rscript を指定できる（R がない場合の確認用）。
 // 数値は 1e-9（大きい値は相対で 1e-9）まで一致を求める。
 const root = resolve(__dirname, '../..');
-const rscriptCmd = spawnSync('/usr/local/bin/Rscript', ['--version']).status === 0 ? '/usr/local/bin/Rscript' : 'Rscript';
+const requireR = process.env.IDS108_REQUIRE_R === '1';
+const rscriptCmd = process.env.IDS108_RSCRIPT
+  ?? (spawnSync('/usr/local/bin/Rscript', ['--version']).status === 0 ? '/usr/local/bin/Rscript' : 'Rscript');
 const rscript = spawnSync(rscriptCmd, ['-e', 'suppressPackageStartupMessages({library(dplyr); library(ggplot2); library(jsonlite)})'], { encoding: 'utf8' }).status === 0;
+
+describe.runIf(requireR && !rscript)('R が必要な設定（IDS108_REQUIRE_R=1）', () => {
+  it('Rscript と dplyr・ggplot2・jsonlite が使える', () => {
+    expect.fail(`Rscript（${rscriptCmd}）か、dplyr・ggplot2・jsonlite が使えません。IDS108_REQUIRE_R=1 のときは一致のテストを飛ばせません`);
+  });
+});
 
 const cases: { name: string; data: string; p: Pipeline; dir?: string }[] = [
   { name: '1 店舗で絞って先頭', data: 'daily_sales.csv', p: { filter: [{ col: 'store_id', op: '==', value: 'S01' }], head: 5 } },
