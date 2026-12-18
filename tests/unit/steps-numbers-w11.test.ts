@@ -131,6 +131,8 @@ describe('084 2つの変化の差', () => {
     expect(s.reveal).toContain('−7.1% − (+2.1%) ＝ −9.2%');
     expect(s.reveal).toContain('約662人');
     expect(s.reveal).toContain('約836人');
+    expect(s.reveal).toContain('出店ありの変化から出店なしの変化を引くと');
+    expect(s.request.text).toContain('`change[group == "出店あり"]` は');
   });
   it('学生のコードの結果（diff）から、仕込んだ減り方（competitor_drop）が ±20% で取り出せる', () => {
     expect(Math.abs(-APR.diff - truth.competitor_drop)).toBeLessThanOrEqual(0.2 * truth.competitor_drop);
@@ -241,10 +243,12 @@ describe('087・088 1年分の売上の減少', () => {
     expect(man(total * 0.092)).toBe('5,415');
     expect(man(total * 0.088)).toBe('5,179');
     expect(s87.result).toContain('約5,200万〜5,400万円');
+    expect(s87.request.from).toBe('経営企画部の課長');
+    expect(edit('087').question).toMatch(/^課長が言いました。/);
   });
   it('書き換えは drop の1行だけ。減り方は 084・086 の diff を丸めた値', () => {
     expect(diffLines(W('087').code, edit('087').solution)).toEqual([[
-      'drop <- 0.092   # 減り方（ステップ84の4月の2店）', 'drop <- 0.088   # 減り方（ステップ84の4月の2店）']]);
+      'drop <- 0.092   # 減り方（ステップ84・86で測った割合）', 'drop <- 0.088   # 減り方（ステップ84・86で測った割合）']]);
     expect((-APR.diff).toFixed(3)).toBe('0.092');
     expect((-JUN.diff).toFixed(3)).toBe('0.088');
     expect(W('088').code).toContain('drop <- 0.09 ');

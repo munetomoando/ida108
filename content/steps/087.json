@@ -25,11 +25,11 @@
       "competitors.csv"
     ],
     "setup": "suppressPackageStartupMessages(library(dplyr))\noptions(dplyr.summarise.inform = FALSE)\noptions(scipen = 100)",
-    "code": "ds <- read.csv(\"data/daily_sales.csv\")\ncomp <- read.csv(\"data/competitors.csv\")\ndrop <- 0.092   # 減り方（ステップ84の4月の2店）\n\nresult <- ds |>\n  mutate(date = as.Date(date)) |>\n  filter(store_id %in% comp$near_store_id,\n         date >= as.Date(\"2024-01-01\"), date <= as.Date(\"2024-12-31\")) |>\n  group_by(store_id) |>\n  summarise(sales = sum(sales_yen)) |>\n  mutate(loss = sales * drop)\n\nresult\nsum(result$loss)\n",
+    "code": "ds <- read.csv(\"data/daily_sales.csv\")\ncomp <- read.csv(\"data/competitors.csv\")\ndrop <- 0.092   # 減り方（ステップ84・86で測った割合）\n\nresult <- ds |>\n  mutate(date = as.Date(date)) |>\n  filter(store_id %in% comp$near_store_id,\n         date >= as.Date(\"2024-01-01\"), date <= as.Date(\"2024-12-31\")) |>\n  group_by(store_id) |>\n  summarise(sales = sum(sales_yen)) |>\n  mutate(loss = sales * drop)\n\nresult\nsum(result$loss)\n",
     "quiz": {
       "kind": "edit",
-      "question": "部長が言いました。「6月の2店で測った減り方（約8.8%）を使うと、いくらになるだろう。」 drop の値を1か所書き換えて「実行」で確かめ、「答え合わせ」を押してください。",
-      "solution": "ds <- read.csv(\"data/daily_sales.csv\")\ncomp <- read.csv(\"data/competitors.csv\")\ndrop <- 0.088   # 減り方（ステップ84の4月の2店）\n\nresult <- ds |>\n  mutate(date = as.Date(date)) |>\n  filter(store_id %in% comp$near_store_id,\n         date >= as.Date(\"2024-01-01\"), date <= as.Date(\"2024-12-31\")) |>\n  group_by(store_id) |>\n  summarise(sales = sum(sales_yen)) |>\n  mutate(loss = sales * drop)\n\nresult\nsum(result$loss)\n",
+      "question": "課長が言いました。「6月の2店で測った減り方（約8.8%）を使うと、いくらになるだろう。」 drop の値を1か所書き換えて「実行」で確かめ、「答え合わせ」を押してください。",
+      "solution": "ds <- read.csv(\"data/daily_sales.csv\")\ncomp <- read.csv(\"data/competitors.csv\")\ndrop <- 0.088   # 減り方（ステップ84・86で測った割合）\n\nresult <- ds |>\n  mutate(date = as.Date(date)) |>\n  filter(store_id %in% comp$near_store_id,\n         date >= as.Date(\"2024-01-01\"), date <= as.Date(\"2024-12-31\")) |>\n  group_by(store_id) |>\n  summarise(sales = sum(sales_yen)) |>\n  mutate(loss = sales * drop)\n\nresult\nsum(result$loss)\n",
       "check": "expect_value(.value, .sol_value, label = \"4店の1年分の減少の合計\")",
       "hints": [
         "減り方を決めているのは `drop <- 0.092` の行です。",
