@@ -102,6 +102,7 @@ describe('067 会社ごと・便ごと', () => {
     const r = delay(by(SORA)) / Math.max(delay(by(MIZU)), delay(by(KAZE)));
     expect(r).toBeGreaterThan(4.6);
     expect(r).toBeLessThan(5.4);
+    expect(s.result).toContain('ほかの2社の約5倍');
   });
   it('便ごと：朝便 10.5分（0.41）、夜便・昼便 2.31分（0.245）', () => {
     const by = (sl: string) => where((r) => r.slot === sl);
@@ -142,7 +143,8 @@ describe('068 便と会社の組', () => {
     expect(Math.min(...cells.map((x) => x.n))).toBe(1460);
     expect(s.reveal).toContain('少ない組でも1,460便');
     const others = cells.slice(1).map((x) => x.m);
-    expect(Math.max(...others) - Math.min(...others)).toBeLessThan(0.45);
+    expect((Math.max(...others) - Math.min(...others)).toFixed(1)).toBe('0.4');
+    expect(s.reveal).toContain('2分台どうしの0.4分ほどの差');
     expect(s.check[0].options[0].why).toContain('ほかの組（2.17〜2.49分）');
   });
 });
@@ -211,11 +213,27 @@ describe('071 気象のデータをつなぐ', () => {
     expect(late(R)).toBeCloseTo(truth.delay_cause.rain.late_share_rain, 4);
     expect(late(D)).toBeCloseTo(truth.delay_cause.rain.late_share_dry, 4);
   });
-  it('雨でない日の朝便：そらいろ物流 56.4%、かぜまち運輸 21.7%、みずなみ便 23.8%', () => {
-    const dry = (c: string) => late(cell('朝便', c).filter((r) => !rainy(r)));
-    expect(s.reveal).toContain(`そらいろ物流が ${pct(dry(SORA))}、かぜまち運輸が ${pct(dry(KAZE))}、みずなみ便が ${pct(dry(MIZU))}`);
-    expect(pct(dry(SORA))).toBe('56.4%');
-    expect(dry(SORA) / Math.max(dry(KAZE), dry(MIZU))).toBeGreaterThan(2);
+  it('正解は group_by の1か所だけ（rain・slot・carrier の3列）', () => {
+    expect(diffLines(W('071').code, edit('071').solution)).toEqual([['  group_by(rain) |>', '  group_by(rain, slot, carrier) |>']]);
+  });
+  it('クイズの表：18行。雨でない日の朝便 0.217・0.564・0.238（325日）、雨の日の朝便 0.29・0.72・0.385（40日）', () => {
+    const groups = new Set(dv.map((r) => `${rainy(r)}|${r.slot}|${r.carrier}`));
+    expect(groups.size).toBe(18);
+    expect(s.result).toContain('18行');
+    const sh = (rain: boolean, c: string) => late(cell('朝便', c).filter((r) => rainy(r) === rain));
+    const t = (x: number) => String(Number(x.toPrecision(3)));
+    expect([KAZE, SORA, MIZU].map((c) => t(sh(false, c)))).toEqual(['0.217', '0.564', '0.238']);
+    expect([KAZE, SORA, MIZU].map((c) => t(sh(true, c)))).toEqual(['0.29', '0.72', '0.385']);
+    expect(s.result).toContain('かぜまち運輸が 0.217、そらいろ物流が 0.564、みずなみ便が 0.238');
+    expect(s.result).toContain('0.29・0.72・0.385');
+    expect(s.reveal).toContain(`そらいろ物流が 0.564（${pct(sh(false, SORA))}）、かぜまち運輸が 0.217（${pct(sh(false, KAZE))}）、みずなみ便が 0.238（${pct(sh(false, MIZU))}）`);
+    expect(sh(false, SORA) / Math.max(sh(false, KAZE), sh(false, MIZU))).toBeGreaterThan(2);
+    expect(s.check[0].options[0].why).toContain('0.564（56.4%）');
+    expect(s.reveal).not.toContain('作り手');
+    // 雨の日の上がり方は組によってばらつく（同じようにとは書かない）
+    const up = ['朝便', '昼便', '夜便'].flatMap((sl) => [KAZE, SORA, MIZU].map((c) => late(cell(sl, c).filter(rainy)) - late(cell(sl, c).filter((r) => !rainy(r)))));
+    expect(Math.min(...up)).toBeGreaterThan(0);
+    expect(s.reveal).not.toContain('同じように遅らせます');
   });
   it('1日の天気の行が60便に付く', () => {
     const perDay = new Map<string, number>();
@@ -249,7 +267,7 @@ describe('072 改善を求める根拠', () => {
     const long = dv.filter((r) => num(r, 'delay_min') >= 30);
     expect(long).toHaveLength(998);
     expect(long.filter((r) => r.slot === '朝便' && r.carrier === SORA)).toHaveLength(826);
-    expect(s.reveal).toContain('30分以上遅れた998便のうち、826便が朝便のそらいろ物流');
+    expect(s.reveal).toContain('作り手が数えると、30分以上遅れた998便のうち826便が朝便のそらいろ物流');
   });
   it('そらいろ物流が朝便で受け持つ10店の、昼便・夜便の遅れ', () => {
     const st = new Set(cell('朝便', SORA).map((r) => r.store_id));
