@@ -51,7 +51,11 @@ must_fail <- list(
                c("drop <- 0.092", "drop <- 0.08")),
   "090" = list(c("arrange(desc(sales))", "arrange(per_customer)"), c("arrange(desc(sales))", "arrange(desc(visitors))"),
                c("arrange(desc(sales))", "arrange(sales)")),
-  "095" = list(c("w <- 100000", "w <- 1000"), c("w <- 100000", "w <- 1000000"), c("w <- 100000", "w <- 100"))
+  "095" = list(c("w <- 100000", "w <- 1000"), c("w <- 100000", "w <- 1000000"), c("w <- 100000", "w <- 100")),
+  "099" = list(c('y = "sales"', 'y = "sales（円）"'), c('y = "sales"', 'y = "1人あたりの購入金額"'), c('y = "sales"', 'y = "円"'),
+               c('y = "sales")', 'y = "1人あたりの購入金額（円）", title = "購入金額")'), c('y = sales)', 'y = sales_yen)')),
+  "101" = list(c("cost <- 2000000", "cost <- 100000"), c("cost <- 2000000", "cost <- 10000000"), c("cost <- 2000000", "cost <- 100"),
+               c("margin <- 0.3", "margin <- 0.15"))
 )
 must_pass <- list(
   "062" = list(c("geom_col()", "geom_col(aes(fill = shift))")),
@@ -64,7 +68,9 @@ must_pass <- list(
   "086" = list(c('"2025-04-01"', '"2025-6-1"'), c('"2025-04-01"', '"2025/06/01"')),
   "087" = list(c("drop <- 0.092", "drop <- 0.0880"), c("drop <- 0.092", "drop <- 88 / 1000")),
   "090" = list(c("arrange(desc(sales))", "arrange(-per_customer)")),
-  "095" = list(c("w <- 100000", "w <- 1e4"), c("w <- 100000", "w <- 10^4"))
+  "095" = list(c("w <- 100000", "w <- 1e4"), c("w <- 100000", "w <- 10^4")),
+  "099" = list(c('y = "sales"', 'y = "購入金額の平均（円）"'), c('y = "sales"', "y = '1人あたりの売上（円、2週間）'")),
+  "101" = list(c("cost <- 2000000", "cost <- 1e6"), c("cost <- 2000000", "cost <- 100 * 10000"))
 )
 
 failures <- character()
