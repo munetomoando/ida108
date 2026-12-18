@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="author" content="安藤至大">
+<title>ids108 データの根拠（Open24H の合成データ）</title>
+<style>
+  body { font-family: "Noto Sans JP", sans-serif; background: #fffcf5; color: #1d2140; max-width: 52em; margin: 2em auto; padding: 0 1em; line-height: 1.85; }
+  h1, h2, h3 { font-family: "Zen Maru Gothic", sans-serif; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+  th, td { border: 1px solid #1d2140; padding: .4em .6em; vertical-align: top; text-align: left; }
+  th { background: #fff3cf; }
+  code { background: #eef1fd; padding: 0 .3em; border-radius: 4px; }
+  pre { background: #eef1fd; padding: .8em 1em; border-radius: 6px; overflow-x: auto; line-height: 1.5; }
+  .call { color: #4a4f6a; font-size: .92em; }
+</style>
+</head>
+<body>
+<h1>ids108 データの根拠</h1>
+<p>2026-12-18 · 安藤至大</p>
+<p>ids108 の教材で使う、架空のコンビニチェーン「Open24H」のデータについて、作り方・列の意味・仮定の値と出典をまとめる。Open24H と取引先・競合は架空の会社で、売上などの社内のデータは教材用に作ったものである。気象と祝日だけは本物の公開データを使う。</p>
+<p class="call">「事実」は出典のある数値、「仮定（出典なし）」は出典のない設定で、理由を添えた。出典の取得日は、とくに断らない限りすべて 2026-12-18（作り手が実際にページを開いた日）。DA101 から引き継いだ仮定は、DA101 の設計書（<code>DA101/docs/20261027入門アプリ設計書.html</code>）の付録A・B.3 にも根拠がある。</p>
+
+<h2>1. ファイルと作り方</h2>
+<table>
+  <tr><th>ファイル</th><th>中身</th><th>使う回</th></tr>
+  <tr><td><code>public/data/stores.csv</code></td><td>Open24H の20店の一覧</td><td>全回</td></tr>
+  <tr><td><code>public/data/daily_sales.csv</code></td><td>日×店×分類（8つ）の購入客数と売上。2024-01-01〜2025-12-31</td><td>1・3・4・11・12</td></tr>
+  <tr><td><code>public/data/items_daily.csv</code></td><td>日×店×品目（10品）の販売個数</td><td>1・2</td></tr>
+  <tr><td><code>public/data/weather.csv</code></td><td>東京の日別の気象（DA101 の <code>weather_tokyo.csv</code> を写したもの。2023-01-01〜2026-09-30）</td><td>2・3</td></tr>
+  <tr><td><code>public/data/holidays.csv</code></td><td>祝日の一覧（DA101 の <code>holidays.csv</code> を写したもの）</td><td>生成に使う</td></tr>
+  <tr><td><code>data-raw/truth.json</code></td><td>仕込んだ本当の効果（教員用。サイトには出さない）</td><td>テスト</td></tr>
+</table>
+<p>作り直す手順：ids108 のフォルダで <code>Rscript data-raw/make_all.R</code> → <code>Rscript tests/r/test_synth.R</code>。乱数の種は <code>20261218</code> に固定しているので、何度作っても同じ値になる（作り直して一致することを確かめた）。仮定の値はすべて <code>data-raw/params.R</code> にある。</p>
+<p><strong>単純化</strong>：20店は東京・神奈川・埼玉・千葉にあるが、天気は全店で気象庁の「東京」の値を使う。1都3県の日々の天気は大きくは違わないことと、教材で天気のファイルを1つにするための単純化である（作り手の判断）。</p>
+
+<h2>2. 列の説明</h2>
+<h3>stores.csv（20行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>store_id</code></td><td>店の番号（S01〜S20）</td></tr>
+  <tr><td><code>store_name</code></td><td>店名（「Open24H 新宿西口店」など。架空の店。地名は実在）</td></tr>
+  <tr><td><code>city</code></td><td>所在地の市区町村（「東京都新宿区」「神奈川県横浜市西区」のように都県名から書く）</td></tr>
+  <tr><td><code>area_type</code></td><td>立地の種類：駅前（6店）・オフィス（4店）・住宅地（6店）・郊外（4店）</td></tr>
+  <tr><td><code>open_date</code></td><td>開店日（2008〜2021年。すべて期間の前に開店している）</td></tr>
+  <tr><td><code>floor_m2</code></td><td>売場面積（㎡）。80〜185㎡</td></tr>
+</table>
+<h3>daily_sales.csv（731日×20店×8分類＝116,960行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>date</code></td><td>日付</td></tr>
+  <tr><td><code>store_id</code></td><td>店の番号（stores.csv とつなぐ）</td></tr>
+  <tr><td><code>category</code></td><td>分類：弁当・おにぎり・パン・飲料・アイス・菓子・酒・日用品</td></tr>
+  <tr><td><code>customers</code></td><td>その分類を買った客の数（購入客数）。1人の客が複数の分類を買うので、分類について足した数は来店客数より多い</td></tr>
+  <tr><td><code>sales_yen</code></td><td>その分類の売上（円、税込みの想定、整数）</td></tr>
+  <tr><td><code>promo</code></td><td>値引きセールの日なら1、それ以外は0（アイスの値引きの週だけ1）</td></tr>
+</table>
+<h3>items_daily.csv（731日×20店×10品＝146,200行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>date</code></td><td>日付</td></tr>
+  <tr><td><code>store_id</code></td><td>店の番号</td></tr>
+  <tr><td><code>item</code></td><td>品目：ホットコーヒー・アイスコーヒー・おでん・中華まん・からあげ・アイスクリーム・麦茶・スポーツドリンク・冷やし中華・ビニール傘</td></tr>
+  <tr><td><code>qty</code></td><td>販売個数（コーヒーは杯数）</td></tr>
+</table>
+<h3>weather.csv</h3>
+<p>気象庁「過去の気象データ検索」の東京の日別値。列は <code>date, temp_mean, temp_max, temp_min, precip, humidity, wind_mean, gust_max, sunshine, snowfall, weather_day, weather_night</code>（平均・最高・最低気温℃、降水量mm、平均湿度%、平均風速・最大瞬間風速m/s、日照時間、降雪cm、昼・夜の天気概況）。2024〜2025年に欠けた値はない。</p>
+<h3>holidays.csv</h3>
+<p>内閣府「国民の祝日について」の一覧。列は <code>date, holiday_name</code>。</p>
+
+<h2>3. 仮定の値と出典</h2>
+<table>
+  <tr><th>設定</th><th>値</th><th>根拠</th></tr>
+  <tr><td>1店1日あたりの来店客数</td><td>平日の基準：駅前1150人・オフィス1000人・住宅地720人・郊外640人。期間の平均（土日・祝日を含む）で1店1日約835人</td><td>事実：全国のコンビニの全店ベースで、2024年4月は来店客数13億4169万人・5万5647店（1店1日約804人）、2024年9月は13億6813万人・5万5709店（約819人）、2025年7月は14億7113万人・5万5882店（約849人）［S2〜S6］。仮定（出典なし）：立地ごとの水準。都心の駅前が最も多く、郊外は少ないとした</td></tr>
+  <tr><td>立地ごとの曜日の差</td><td>オフィス：土0.55・日0.50・祝0.50（DA101 と同じ）。駅前：土0.85・日0.80。住宅地：土日祝1.05。郊外：土日祝1.10</td><td>事実：2020年に通勤が減ると「駅前店舗やオフィス立地の店舗で客数が激減」し、「住宅立地はしっかりと地元の利用があり数字は出せている」［S9］。仮定（出典なし）：倍率の大きさ</td></tr>
+  <tr><td>年末年始・お盆</td><td>年末年始（12/29〜1/3）：駅前0.60・オフィス0.35・住宅地0.85・郊外0.90。お盆の平日：駅前0.85・オフィス0.75・住宅地1.00・郊外1.05</td><td>オフィスは DA101 の値（DA101 付録A）。ほかは仮定（出典なし）：人が都心から住宅地・郊外へ移るとした</td></tr>
+  <tr><td>月ごとの客数</td><td>7月1.05・8月1.04・6月と9月1.02・2月0.98、ほかは1.00</td><td>事実：1店1日の来店客数は2024年4月約804人・12月約802人に対し、2025年7月約849人・8月約827人で、夏が4〜5%多い［S2〜S6］。仮定：6月・9月・2月の値</td></tr>
+  <tr><td>客単価と1店1日の売上</td><td>8分類の合計で1店1日約42万円、来店客1人あたり約500円</td><td>事実：全店の平均客単価は2024年9月714.4円、2025年8月747.3円［S3・S6］。商品別の構成比は日配食品35%・加工食品27〜29%・非食品31〜32%・サービス4〜5%［S2〜S6］。仮定：8分類は日配食品と加工食品に日用品を加えた範囲で、たばこ・サービスなどを含まないとし、客単価（約720〜750円）の約3分の2に合わせた</td></tr>
+  <tr><td>分類ごとの買う人の割合と金額</td><td>弁当 20%・650円、おにぎり 25%・300円、パン 15%・300円、飲料 40%・230円、菓子 18%・260円、酒 7%・600円、日用品 6%・500円、アイスは気温で変わる・250円</td><td>仮定（出典なし）：上の客単価に合うように置いた。立地による違い（オフィスは弁当1.2倍・酒0.6倍、住宅地は酒1.3倍・日用品1.2倍、駅前は飲料1.1倍、郊外は酒1.2倍）と、郊外の1人あたりの金額1.15倍（車でのまとめ買い）も仮定</td></tr>
+  <tr><td>アイスと気温</td><td>買う人の割合：2.2%＋最高気温が18℃を超えた1℃ごとに0.35%＋30℃を超えた1℃ごとに0.3%。月の平均で8月は2月の約4.2倍</td><td>事実：家計調査（二人以上の世帯、2017〜2019年平均）の「アイスクリーム・シャーベット」の支出は7月1,379円・8月1,442円に多く、2月は407円（約3.5倍）［S10］。仮定：コンビニの衝動買いは家庭の支出より気温に敏感として、やや強めにした</td></tr>
+  <tr><td>飲料と気温</td><td>最高気温が25℃を超えた1℃ごとに +1.2%</td><td>仮定（出典なし）。2024年9月は「残暑でアイスや飲料が好調」と報じられている［S3］</td></tr>
+  <tr><td>雨・雪・嵐</td><td>降水量1mmあたり −0.6%（下限 −30%）、降雪1cm以上 ×0.75、嵐の日 ×0.70。日用品は降水量5mm以上で1.3倍</td><td>DA101 の値をそのまま使う（DA101 付録A。日本気象協会「降水量と消費金額」など）。日本気象協会のページは 2026-12-18 に開いたところメンテナンス中で、今回は確かめられなかった。日用品の値は仮定（出典なし）</td></tr>
+  <tr><td>ホットコーヒー・アイスコーヒー・おでん</td><td>DA101 の式（体感気温22℃の折れ線、14℃の折れ線、最低気温18℃）をそのまま使い、客数に比例させる</td><td>事実：ホットのコーヒー飲料の販売数は「22℃を下回るまではほぼゼロで、気温の低下に伴い増加」（気象庁、東京都の2014年4月〜2017年3月）［S8］。その他は DA101 付録A</td></tr>
+  <tr><td>中華まん・からあげ・麦茶・スポーツドリンク・冷やし中華・ビニール傘</td><td>中華まんはおでんと同じ形（最低気温18℃）。からあげは客1人あたり0.045個で一定。麦茶は最高気温20℃、スポーツドリンクは25℃、冷やし中華は22℃（4〜9月だけ）から増える。傘は降水量に比例</td><td>仮定（出典なし）。第1・2回で「天気で売れ方が違う品目」と「天気に関係なく売れる品目」を見比べるために置いた</td></tr>
+  <tr><td>売場面積</td><td>80〜185㎡（平均約120㎡）。駅前は狭く、郊外は広い</td><td>事実：広島県の平成16年商業統計で、コンビニエンスストア830事業所の売場面積は91,464㎡（1店あたり約110㎡）［S11］。仮定：立地ごとの差</td></tr>
+  <tr><td>店ごとの差</td><td>同じ立地の中で客数に対数で標準偏差0.12の差（立地ごとに平均1にそろえる）</td><td>仮定（出典なし）。立地の差（第12回）を崩さないように平均をそろえた</td></tr>
+  <tr><td>日々のばらつき</td><td>来店客数に対数で±3%、購入客数は負の二項分布（size＝200）、1人あたりの金額に対数で±5%</td><td>仮定（出典なし）。DA101 と同じ考え方</td></tr>
+  <tr><td>年の伸び</td><td>年1.5%</td><td>DA101 の値（仮定）</td></tr>
+</table>
+
+<h2>4. 仕込んだ効果（truth.json）</h2>
+<table>
+  <tr><th>項目</th><th>値</th><th>仕込み方と根拠</th><th>教材の比べ方で取り出した値（テスト）</th></tr>
+  <tr><td><code>promo_lift</code>（第3回）</td><td>0.20（売上が2割増える）</td><td>アイスの2割引きの週は、全20店でアイスを買う人が2割増える。根拠：価格弾力性のメタ分析の平均は −2.62（Bijmolt, Van Heerde and Pieters 2005。Sethuraman, Tellis and Briesch 2011 が「–2.62」と引用）［S7］。2割引きなら個数は約52%増え、売上は 0.8×1.52≒1.22 倍になる。教材では切りのよい0.20とした（仮定）</td><td>最高気温を1℃刻みでそろえて比べると 0.222（±20%の範囲 0.16〜0.24 に入る）</td></tr>
+  <tr><td><code>promo_confound</code>（第3回）</td><td>0.360</td><td>値引きの週は、6〜9月の週のうち「前の週より最高気温の平均が大きく上がった週」から1年に4週選んだ（2024年 6/10・7/1・7/22・9/9、2025年 6/2・6/16・7/21・8/18。いずれも月曜始まり）。値引きがなくても、値引きの週の売上は前の週より期待値で36%多い（作り手の判断：前後比較の落とし穴を体験させるため）</td><td>値引きの週と前の週の単純な前後比較では 0.636（本当の0.20の3倍以上）</td></tr>
+  <tr><td><code>competitor_drop</code>（第11回）</td><td>0.08（8%減る）</td><td>架空のドラッグストア「ドラッグみどり」が、S03・S12 の近くに2025-04-01、S08・S19 の近くに2025-06-01に出店し、その日から店の客数が8%減る（全分類で同じ割合）。根拠：米国でスーパーセンターが既存のスーパーから1マイル以内に出店すると、既存店の売上は「a sharp 16 percent drop in revenue」（Arcidiacono, Ellickson, Mela and Singleton 2020）［S1］。ドラッグストアとコンビニは品ぞろえの一部だけが重なるので、その半分とした（仮定）</td><td>出店の前後90日で、出店した店と近くにない店（出店のなかった16店）を比べた差の差は 0.080</td></tr>
+  <tr><td><code>area_effect</code>（第12回）</td><td>購入客数の比（住宅地＝1）：駅前1.485・オフィス1.129・郊外0.893。売上の比：駅前1.447・オフィス1.120・郊外1.019</td><td>3章の立地ごとの客数・曜日・客単価の仮定から決まる期待値。郊外は客数が少ないが1人あたりの金額が多いので、売上では住宅地と同じくらいになる</td><td>購入客数の比は 駅前1.487・オフィス1.128・郊外0.893（±10%に入る）</td></tr>
+</table>
+<p class="call">テストの比べ方：② 値引きの週（7日）と、その直前の7日の、チェーン全体のアイスの売上の比。③ 6〜9月の日を最高気温の1℃刻みに分け、同じ刻みの中で値引きの日と値引きのない日の平均を比べ、値引きの日の数で重みをつけて平均する。④ 出店日ごとに、出店した店と近くにない店について、出店前90日と出店後90日の1店1日の売上の比を求め、その比どうしを比べる。</p>
+
+<h2>5. 出典</h2>
+<table>
+  <tr><th>記号</th><th>出典</th><th>URL（取得日 2026-12-18）</th></tr>
+  <tr><td>S1</td><td>Arcidiacono, P., Ellickson, P. B., Mela, C. F. and Singleton, J. D. (2020) "The Competitive Effects of Entry: Evidence from Supercenter Expansion," <i>American Economic Journal: Applied Economics</i> 12(3): 175–206</td><td>https://www.aeaweb.org/doi/10.1257/app.20180047</td></tr>
+  <tr><td>S2</td><td>流通ニュース「コンビニエンスストア/4月既存店0.5%増」2024-05-20（日本フランチャイズチェーン協会「コンビニエンスストア統計調査月報」2024年4月）</td><td>https://www.ryutsuu.biz/sales/q052015.html</td></tr>
+  <tr><td>S3</td><td>流通ニュース「コンビニエンスストア/9月既存店0.7%増、残暑でアイスや飲料が好調」2024-10-21（同 2024年9月）</td><td>https://www.ryutsuu.biz/sales/q102113.html</td></tr>
+  <tr><td>S4</td><td>流通ニュース「コンビニエンスストア/12月既存店1.2%減」2025-01-20（同 2024年12月）</td><td>https://www.ryutsuu.biz/sales/r012017.html</td></tr>
+  <tr><td>S5</td><td>流通ニュース「コンビニエンスストア/7月既存店2.0%増」2025-08-20（同 2025年7月）</td><td>https://www.ryutsuu.biz/sales/r082012.html</td></tr>
+  <tr><td>S6</td><td>流通ニュース「コンビニエンスストア/8月既存店2.1%増」2025-09-22（同 2025年8月）</td><td>https://www.ryutsuu.biz/sales/r092219.html</td></tr>
+  <tr><td>S7</td><td>Sethuraman, R., Tellis, G. J. and Briesch, R. A. (2011) "How Well Does Advertising Work? Generalizations from Meta-Analysis of Brand Advertising Elasticities," <i>Journal of Marketing Research</i> 48(3): 457–471。本文で価格弾力性を「–2.62 (Bijmolt, Van Heerde, and Pieters 2005; Tellis 1988)」と引用。Bijmolt らの原論文（<i>Journal of Marketing Research</i> 42(2): 141–156）のページは取得を拒否されたため、この引用で確かめた</td><td>https://www.gwern.net/doc/economics/advertising/2011-sethuraman.pdf</td></tr>
+  <tr><td>S8</td><td>気象庁「気候リスク管理技術に関する調査（清涼飲料分野）」</td><td>https://ds.data.jma.go.jp/risk/taio_drink.html</td></tr>
+  <tr><td>S9</td><td>ニュースイッチ「【新型コロナ】３月、コンビニ売上高減も客単価は上昇」2020-04-22</td><td>https://newswitch.jp/p/21951</td></tr>
+  <tr><td>S10</td><td>総務省統計局「家計ミニトピックス『アイスクリーム・シャーベット』の支出 −家計調査結果より−」（統計局 家計調査通信 2020年7月）</td><td>https://www.stat.go.jp/data/kakei/tsushin/pdf/2020_07.pdf</td></tr>
+  <tr><td>S11</td><td>広島県「業態別小売業調査結果の概要」（平成16年商業統計調査）</td><td>https://www.pref.hiroshima.lg.jp/uploaded/attachment/160341.pdf</td></tr>
+  <tr><td>S12</td><td>日本フランチャイズチェーン協会「コンビニエンスストア統計データ」（月報・年間集計の一覧。PDF本体は取得を拒否されたため、数値は S2〜S6 の報道で確かめた）</td><td>https://www.jfa-fc.or.jp/particle/320.html</td></tr>
+  <tr><td>S13</td><td>気象庁「過去の気象データ検索」（weather.csv の出典。DA101 で取得）</td><td>https://www.data.jma.go.jp/stats/etrn/</td></tr>
+  <tr><td>S14</td><td>内閣府「国民の祝日について」（holidays.csv の出典。DA101 で取得）</td><td>https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html</td></tr>
+</table>
+<p>アプリ内の表記案（DA101 と同じ）：気象データは「気象庁『過去の気象データ検索』（東京）を加工して作成」、祝日は「内閣府『国民の祝日について』」、販売データは「上記の気象データと祝日をもとに作成した架空の合成データです。実在の店舗のデータではなく、気象庁・内閣府が作成したものでもありません」。気象庁のデータは公共データ利用規約（第1.0版）に従い、加工したことを明記する。</p>
+
+<h2>6. 未決事項</h2>
+<ul>
+  <li><strong>ファイルの大きさ</strong>：実装計画の「各 CSV が 2MB 以下」に対し、列の構成と期間をそのままにすると <code>daily_sales.csv</code> は約3.9MB、<code>items_daily.csv</code> は約4.8MB になる（gzip で圧縮すると約0.9MB・約0.6MB）。値はすでに整数で、これ以上は列の構成・期間・店舗数のどれかを変えないと小さくならない。どうするかは先生（または計画を書いた側）の判断を待つ</li>
+  <li>daily_sales.csv には来店客数（レジを通った客の数）の列がない。<code>customers</code> は分類ごとの購入客数で、店の来店客数そのものは truth.json の <code>visitors_ratio</code> にだけある</li>
+</ul>
+</body>
+</html>
