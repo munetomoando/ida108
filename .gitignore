@@ -6,3 +6,5 @@ tsconfig.tsbuildinfo
 tests/r/parity_cases.json
 tests/r/parity_results.json
 playwright-report/
+public/webr/
+public/webr-repo/

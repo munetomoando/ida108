@@ -612,3 +612,31 @@ main { min-height: 70vh; }
 .rpeek { border: 2px solid var(--line-soft); border-radius: var(--r-sm); padding: 8px 14px; background: var(--surface); }
 .rpeek summary { cursor: pointer; font-weight: 700; }
 .rpeek-code { overflow-x: auto; max-width: 100%; margin: 8px 0 0; padding: 10px; background: var(--code-bg); font-family: var(--mono); font-size: 13.5px; }
+
+/* ---- R のステップ（da108 の styles.css から写した） ---- */
+.editor .cm-editor { max-height: 420px; }
+.editor .cm-scroller { overflow: auto; }
+.runtime { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.runtime-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pending); border: 2px solid var(--line); flex: none; }
+.runtime-starting .runtime-dot, .runtime-busy .runtime-dot { background: var(--yellow); animation: pulse 1.2s infinite; }
+.runtime-ready .runtime-dot { background: var(--pass-fill); }
+.runtime-failed .runtime-dot { background: var(--coral); }
+.output { margin: 12px 0; min-width: 0; }
+.output-empty { font-size: 13px; color: var(--muted); }
+.console {
+  margin: 0 0 8px; padding: 10px 14px; background: var(--code-bg); border: 2px solid var(--line-soft);
+  border-radius: var(--r-sm); overflow-x: auto; font-size: 13px; line-height: 1.5; max-height: 360px;
+}
+.line-message, .line-stderr { color: var(--muted); }
+.line-warning { color: var(--fail); }
+.plot { display: block; width: 100%; height: auto; border: var(--border); border-radius: var(--r-sm); background: #fff; margin-bottom: 8px; }
+.hints { margin-top: 8px; }
+.hint {
+  font-size: 14px; padding: 8px 14px; margin: 8px 0;
+  background: var(--yellow-soft); border: 2px solid var(--line); border-radius: var(--r-sm) var(--r-sm) var(--r-sm) 2px;
+}
+.hint-label { display: block; font: 700 13px/1.6 var(--font-head); color: var(--fail); }
+.raw-error { margin-top: 6px; font-size: 13px; color: var(--muted); word-break: break-word; }
+.raw-error code { background: transparent; padding: 0; }
+.rstep-quiz { padding: 10px 14px; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--accent-soft); }
+.rstep-quiz > strong { font-family: var(--font-head); }

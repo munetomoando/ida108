@@ -7,6 +7,7 @@ import { doneCount, useProgress } from './store/progress';
 
 // 開発用の見本ページ。本番のビルドには入らない
 const DevExplore = import.meta.env.DEV ? lazy(() => import('./pages/DevExplore')) : null;
+const DevR = import.meta.env.DEV ? lazy(() => import('./pages/DevR')) : null;
 
 // GitHub Pages ではサーバー側の書き換えができないため、ハッシュ方式のルーティングを使う（#/step/011）
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/progress" element={<Placeholder title="進捗" />} />
           <Route path="/cards" element={<Placeholder title="分析カード" />} />
           {DevExplore && <Route path="/dev/explore" element={<Suspense fallback={null}><DevExplore /></Suspense>} />}
+          {DevR && <Route path="/dev/r" element={<Suspense fallback={null}><DevR /></Suspense>} />}
           <Route path="*" element={<Toc />} />
         </Routes>
       </main>
