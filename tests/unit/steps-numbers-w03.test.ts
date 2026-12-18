@@ -151,7 +151,8 @@ describe('020 同じ月・同じくらいの最高気温の日どうし', () => 
     expect(pct(r)).toBe('約19%');
     expect(s.result).toContain(`${Number(p0.avg_tmax).toFixed(1)}℃と${Number(p1.avg_tmax).toFixed(1)}℃`);
     // 前の週との比較（約67%）の3分の1より小さい
-    expect(r).toBeLessThan(0.6668 / 3);
+    const n17 = byPromo(goal(load('017')));
+    expect(r).toBeLessThan((Number(n17.p1.sales) / Number(n17.p0.sales) - 1) / 3);
   });
   it('6〜9月のすべての月で1℃ごとに比べると、56日のうち50日に相手があり約21%。月をそろえないと約22%', () => {
     expect(all25.n).toBe(50);
