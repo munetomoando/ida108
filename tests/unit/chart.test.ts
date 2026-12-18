@@ -24,7 +24,7 @@ describe('niceTicks', () => {
   });
 });
 
-import { build, inlineCssVars, minMax } from '../../src/components/Chart';
+import { build, inlineCssVars, labelWidth, minMax } from '../../src/components/Chart';
 
 describe('点が非常に多いとき', () => {
   it('minMax は 30 万件でも落ちない', () => {
@@ -49,10 +49,10 @@ describe('inlineCssVars', () => {
 
 describe('横軸の文字が長いとき（棒グラフ）', () => {
   const items = ['おでん', 'ホットコーヒー', 'からあげ', '中華まん', 'アイスクリーム', 'アイスコーヒー', '麦茶', 'スポーツドリンク', 'ビニール傘', '冷やし中華'];
-  it('文字の幅は全角を大きさ、半角を0.6倍で見積もる', async () => {
+  it('文字の幅は全角を大きさ、半角を0.55倍で見積もる', async () => {
     const { labelWidth } = await import('../../src/components/Chart');
     expect(labelWidth('ホットコーヒー')).toBe(84);
-    expect(labelWidth('S01')).toBeCloseTo(21.6);
+    expect(labelWidth('S01')).toBeCloseTo(19.8);
   });
   it('10品目の名前は隣と重なるので回し、図の下を広げる。どの棒にも名前を付ける', () => {
     const m = build(items.map((item, i) => ({ item, total: 100 - i })), { kind: 'bar', x: 'item', y: 'total' })!;
@@ -71,5 +71,27 @@ describe('横軸の文字が長いとき（棒グラフ）', () => {
     const rows = Array.from({ length: 31 }, (_, i) => ({ d: `2025-12-${String(i + 1).padStart(2, '0')}`, t: i }));
     const m = build(rows, { kind: 'line', x: 'd', y: 't' })!;
     expect(m.xTicks.length).toBeLessThan(31);
+  });
+  it('縦軸が 10,000,000 まである31日の折れ線（ステップ6）でも、日付は回さずに間引いて並べる', () => {
+    const rows = Array.from({ length: 31 }, (_, i) => ({ d: `2025-12-${String(i + 1).padStart(2, '0')}`, t: 5_800_000 + i * 100_000 }));
+    const m = build(rows, { kind: 'line', x: 'd', y: 't' })!;
+    expect(m.rotate).toBe(false);
+    // 右端の点（12月31日）の日付は、図の右端からはみ出すので出さない
+    for (const t of m.xTicks) expect(m.xs(t.at) + labelWidth(t.label) / 2).toBeLessThanOrEqual(640);
+  });
+});
+
+describe('縦軸の目盛りの文字が長いとき', () => {
+  it('10,000,000 が入るだけ左の余白を広げる（縦軸の名前とも重ならない）', async () => {
+    const { leftMargin, labelWidth } = await import('../../src/components/Chart');
+    const m = build([{ a: 'x', b: 9_000_000 }, { a: 'y', b: 1 }], { kind: 'bar', x: 'a', y: 'b' })!;
+    expect(m.yTicks.at(-1)).toBe(10_000_000);
+    expect(m.left).toBe(leftMargin(m.yTicks));
+    // 目盛りの文字の左端（left − 8 − 幅）が、縦軸の名前（左端から26）より右にある
+    expect(m.left - 8 - labelWidth('10,000,000')).toBeGreaterThanOrEqual(26);
+  });
+  it('目盛りの文字が短いときは、左の余白はもとの64のまま', () => {
+    const m = build([{ a: 'x', b: 97 }], { kind: 'bar', x: 'a', y: 'b' })!;
+    expect(m.left).toBe(64);
   });
 });

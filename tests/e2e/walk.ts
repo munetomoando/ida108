@@ -126,7 +126,7 @@ export async function driveExplore(page: Page, work: ExploreWork, goal: Pipeline
   }
 }
 
-/** 横軸の目盛りの文字が隣と重ならない（回していないときは横の幅、回しているときは回した向きの間隔で見る） */
+/** 横軸の目盛りの文字が隣と重ならない（回していないときは横の幅、回しているときは回した向きの間隔で見る）。縦軸の目盛りの文字は左端からはみ出さない */
 export async function expectTicksApart(page: Page) {
   await expect(page.locator('.chart-svg')).toBeVisible();
   const bad = await page.evaluate(() => {
@@ -144,9 +144,21 @@ export async function expectTicksApart(page: Page) {
     }
     // 回した文字が図の左端からはみ出さない
     for (const a of info) if (a.deg && a.x - a.w * Math.cos((a.deg * Math.PI) / 180) < 0) out.push(`${a.label} が左端からはみ出す`);
+    // 横軸・縦軸の目盛りの文字が、図の左右の端からはみ出さない。縦軸の目盛りは縦軸の名前とも重ならない（画面上の位置で比べる）
+    const svg = document.querySelector('.chart-svg')!.getBoundingClientRect();
+    for (const t of ts) {
+      const r = t.getBoundingClientRect();
+      if (r.left < svg.left - 0.5 || r.right > svg.right + 0.5) out.push(`横軸の ${t.textContent} が図の端からはみ出す`);
+    }
+    const title = document.querySelector('.chart-svg text.y-title')?.getBoundingClientRect();
+    for (const t of document.querySelectorAll<SVGTextElement>('.chart-svg text.y-tick')) {
+      const r = t.getBoundingClientRect();
+      if (r.left < svg.left - 0.5) out.push(`縦軸の ${t.textContent} が左端からはみ出す`);
+      else if (title && r.left < title.right) out.push(`縦軸の ${t.textContent} が縦軸の名前と重なる`);
+    }
     return out;
   });
-  expect(bad, '横軸の文字が重なっています').toEqual([]);
+  expect(bad, '軸の文字が重なっているか、はみ出しています').toEqual([]);
 }
 
 async function doExplore(page: Page, work: ExploreWork) {
