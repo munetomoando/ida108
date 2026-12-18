@@ -1,0 +1,72 @@
+# R のステップ（work.type が "r"）のコードと、書き換えクイズの正解を、通常の R で実行して確かめる。
+#   Rscript tests/r/run_solutions.R          （ids108 のフォルダで実行。全部の回）
+#   Rscript tests/r/run_solutions.R 8        （第8回だけ）
+# webR と同じく r/ids108check.R を読み込み、作業フォルダの data/ に public/data を置いて動かす。
+# 確かめること
+#   1. 最初のコード（code）がエラーなく動き、answerFrom があれば値が出る
+#   2. edit のクイズ：正解（solution）を学生のコードとして実行すると check が通る
+#   3. edit のクイズ：最初のコードのままでは check が通らない（書き換えないと正解にならない）
+#   4. choice のクイズ：正解がちょうど1つ
+suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(jsonlite) })
+
+args <- commandArgs(trailingOnly = TRUE)
+only_week <- if (length(args) >= 1) as.integer(args[1]) else NA_integer_
+root <- normalizePath(getwd())
+if (!file.exists(file.path(root, "r/ids108check.R"))) stop("ids108 のフォルダで実行してください")
+source(file.path(root, "r/ids108check.R"))
+
+files <- sort(list.files(file.path(root, "content/steps"), pattern = "^[0-9]{3}\\.json$", full.names = TRUE))
+steps <- lapply(files, function(f) fromJSON(f, simplifyVector = FALSE))
+steps <- Filter(function(s) identical(s$work$type, "r") && (is.na(only_week) || s$week == only_week), steps)
+
+# read.csv("data/…") が public/data を読むように、作業フォルダに data/ のリンクを置く
+work_dir <- file.path(tempdir(), "ids108-run")
+dir.create(work_dir, showWarnings = FALSE)
+if (!file.exists(file.path(work_dir, "data"))) invisible(file.symlink(file.path(root, "public/data"), file.path(work_dir, "data")))
+setwd(work_dir)
+
+failures <- character()
+fail <- function(id, msg) failures <<- c(failures, paste0(id, ": ", msg))
+
+# 学生のコードとして実行する。print の出力はテストでは捨てる
+student <- function(code) {
+  out <- utils::capture.output(ok <- run_student(code))
+  list(ok = isTRUE(ok), status = run_status(), output = paste(out, collapse = "\n"))
+}
+
+for (s in steps) {
+  w <- s$work
+  id <- s$id
+  session_start(if (is.null(w$setup)) "" else w$setup)
+  q <- w$quiz
+  if (!is.null(q) && identical(q$kind, "edit")) {
+    err <- tryCatch({ run_solution("quiz", q$solution); NULL }, error = function(e) conditionMessage(e))
+    if (!is.null(err)) { fail(id, paste("正解のコードがエラーになりました:", err)); next }
+  }
+
+  r <- student(w$code)
+  if (!r$ok) { fail(id, paste("最初のコードがエラーになりました:", r$status)); next }
+  if (!is.null(w$answerFrom) && answer_value(w$answerFrom) == "null") fail(id, "answerFrom の値が出ません")
+
+  if (!is.null(q) && identical(q$kind, "edit")) {
+    before <- check_exercise("quiz", q$check, w$code, r$output)
+    if (!startsWith(before, "fail")) fail(id, paste("最初のコードのままで check が通ってしまいます:", before))
+    r2 <- student(q$solution)
+    if (!r2$ok) { fail(id, paste("正解のコードがエラーになりました:", r2$status)); next }
+    res <- check_exercise("quiz", q$check, q$solution, r2$output)
+    if (res != "ok") fail(id, paste("正解のコードで check が通りません:", res))
+  }
+  if (!is.null(q) && identical(q$kind, "choice")) {
+    n <- sum(vapply(q$options, function(o) isTRUE(o$correct), logical(1)))
+    if (n != 1) fail(id, sprintf("選択のクイズの正解が %d 個です", n))
+  }
+  cat(sprintf("%s %s … %s\n", id, s$title, if (any(startsWith(failures, paste0(id, ":")))) "NG" else "OK"))
+}
+
+setwd(root)
+if (length(steps) == 0) cat("R のステップはありません（対象：", if (is.na(only_week)) "全部の回" else paste0("第", only_week, "回"), "）\n")
+if (length(failures)) {
+  cat("\n失敗:\n", paste0("  ", failures, collapse = "\n"), "\n", sep = "")
+  quit(status = 1)
+}
+cat(sprintf("R のステップ %d 件の正解コードを確かめました。問題はありません。\n", length(steps)))

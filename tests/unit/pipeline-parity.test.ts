@@ -8,12 +8,11 @@ import { pipelineToR } from '../../src/explore/toR';
 import { parseCsv } from '../../src/explore/csv';
 
 // JS の結果と、pipelineToR が作った R のコードを Rscript で動かした結果が一致するかを確かめる。
-// Rscript がなければ飛ばす。数値は 1e-9（大きい値は相対で 1e-9）まで一致を求める。
+// Rscript がないとき、または dplyr・ggplot2・jsonlite が入っていないとき（CI のビルドなど）は飛ばす。
+// 数値は 1e-9（大きい値は相対で 1e-9）まで一致を求める。
 const root = resolve(__dirname, '../..');
-const rscript = ['/usr/local/bin/Rscript', 'Rscript']
-  .map((c) => spawnSync(c, ['--version'], { encoding: 'utf8' }))
-  .some((r) => r.status === 0);
 const rscriptCmd = spawnSync('/usr/local/bin/Rscript', ['--version']).status === 0 ? '/usr/local/bin/Rscript' : 'Rscript';
+const rscript = spawnSync(rscriptCmd, ['-e', 'suppressPackageStartupMessages({library(dplyr); library(ggplot2); library(jsonlite)})'], { encoding: 'utf8' }).status === 0;
 
 const cases: { name: string; data: string; p: Pipeline; dir?: string }[] = [
   { name: '1 店舗で絞って先頭', data: 'daily_sales.csv', p: { filter: [{ col: 'store_id', op: '==', value: 'S01' }], head: 5 } },
