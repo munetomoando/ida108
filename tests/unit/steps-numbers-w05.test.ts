@@ -243,3 +243,33 @@ describe('040 2つの案の順番', () => {
     expect(s.check[1].options[0].why).toContain('からあげの160件');
   });
 });
+
+describe('レビュー後の修正の照合', () => {
+  it('035：034 の多い順の表で、唐揚げ（46件）は26行の途中（7行目）にある', () => {
+    const g = goal(load('034'));
+    const i = g.findIndex((r) => r.favorite === '唐揚げ');
+    expect(i).toBe(6);
+    expect(g[i].n).toBe(46);
+    expect(load('035').request.text).toContain('表の途中に『唐揚げ』');
+  });
+  it('036：最初の表はステップ34の goal と同じ（多い順）', () => {
+    expect(first(load('036')).map((r) => [r.favorite, r.n])).toEqual(goal(load('034')).map((r) => [r.favorite, r.n]));
+    expect(load('036').request.text).toContain('ステップ34と同じ');
+  });
+  it('038：「いつもありがとうございます。」は特になし', () => {
+    expect(new Set(coded.filter((r) => r.comment === 'いつもありがとうございます。').map((r) => r.topic))).toEqual(new Set(['特になし']));
+    expect(load('038').request.text).toContain('「いつもありがとうございます。」');
+  });
+  it('040：両方の案の根拠の数値（約46%・約2.4・20%）', () => {
+    const s = load('040');
+    const g = goal(s);
+    const reji = r1(g.find((r) => r.topic === 'レジの待ち時間')!.avg_sat);
+    const kara = nOf(byFav(coded, 'favorite_std'), 'favorite_std', 'からあげ');
+    expect(s.reveal).toContain(`満足度2以下の回答の${pct(85, 185)}、満足度の平均は${reji}`);
+    expect(s.reveal).toContain(`回答の${Math.round((kara / 800) * 100)}%が挙げている`);
+    expect(s.reveal).toContain('どちらを選んでも、データの根拠と、このデータでは分からないことを添えて説明します');
+    expect(s.reveal).not.toContain('次の会議で出せます');
+    expect(s.request.text).toContain('店舗運営部に提案する');
+    expect(s.check[0].options[0].why).toContain('来なくなった理由によって、ずれ方は変わります');
+  });
+});
