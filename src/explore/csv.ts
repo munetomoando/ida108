@@ -28,20 +28,21 @@ function splitCsv(text: string): string[][] {
 }
 
 /**
- * CSV を Row の配列にする。空のセルと "NA" は null。
- * 空でないセルがすべて数値に見える列は number に、それ以外は文字のまま（R の read.csv と同じ型の決め方）。
+ * CSV を Row の配列にする（R の read.csv と同じ決め方）。
+ * 空でないセルがすべて数値に見える列は number の列で、空と "NA" は null。
+ * それ以外は文字の列で、空のセルは "" のまま、"NA" だけが null。
  */
 export function parseCsv(text: string): Row[] {
   const lines = splitCsv(text);
   if (!lines.length) return [];
   const head = lines[0];
   const body = lines.slice(1);
-  const isNull = (s: string | undefined) => s === undefined || s === '' || s === 'NA';
+  const isBlank = (s: string | undefined) => s === undefined || s === '' || s === 'NA';
   const numeric = head.map((_, j) => {
     let seen = false;
     for (const r of body) {
       const s = r[j];
-      if (isNull(s)) continue;
+      if (isBlank(s)) continue;
       if (!NUM.test(s.trim())) return false;
       seen = true;
     }
@@ -51,7 +52,7 @@ export function parseCsv(text: string): Row[] {
     const o: Row = {};
     head.forEach((h, j) => {
       const s = r[j];
-      o[h] = isNull(s) ? null : numeric[j] ? Number(s.trim()) : s;
+      o[h] = numeric[j] ? (isBlank(s) ? null : Number(s!.trim())) : s === 'NA' ? null : (s ?? '');
     });
     return o;
   });

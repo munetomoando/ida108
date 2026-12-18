@@ -1,5 +1,4 @@
 import type { Cell, Pipeline } from './pipeline';
-import { tokenizeExpr } from './pipeline';
 
 // パイプラインを dplyr / ggplot2 のコードにする。1行に1つの動詞、つなぎは |>
 // 結果は runPipeline と同じになる（tests/unit/pipeline-parity.test.ts で R を実際に動かして確かめる）
@@ -20,12 +19,7 @@ function rValue(v: Cell | Cell[]): string {
 
 /** mutate の式。列名だけ必要に応じてバッククォートで囲み、あとは元の書き方のまま */
 function rExpr(expr: string): string {
-  let out = expr;
-  const toks = tokenizeExpr(expr);
-  for (const t of toks) {
-    if (t.t === 'id' && rName(t.v) !== t.v) out = out.split(t.v).join(rName(t.v));
-  }
-  return out.trim();
+  return expr.replace(/[\p{L}_][\p{L}\p{N}_.]*/gu, (id) => rName(id)).trim();
 }
 
 const AGG: Record<string, (c: string) => string> = {

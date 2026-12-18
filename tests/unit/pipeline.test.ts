@@ -130,6 +130,21 @@ describe('samePipeline', () => {
     expect(samePipeline({ filter: [f1] }, { filter: [{ ...f1, value: 2 }] })).toBe(false);
     expect(samePipeline({ group: ['a', 'b'] }, { group: ['b', 'a'] })).toBe(false);
   });
+  it('キーの並び順が違っても同じ（手書きの goal を想定）', () => {
+    expect(
+      samePipeline(
+        { summarize: [{ col: 'x', fn: 'sum', as: 'y' }], arrange: [{ col: 'y', desc: true }], chart: { kind: 'bar', x: 'a', y: 'b' } },
+        JSON.parse('{"chart":{"y":"b","x":"a","kind":"bar"},"arrange":[{"desc":true,"col":"y"}],"summarize":[{"as":"y","fn":"sum","col":"x"}]}'),
+      ),
+    ).toBe(true);
+    expect(
+      samePipeline({ filter: [{ col: 'a', op: '==', value: 1 }] }, JSON.parse('{"filter":[{"value":1,"op":"==","col":"a"}]}')),
+    ).toBe(true);
+    // 同じ条件が2つあっても順序で結果が変わらない
+    const f = { col: 'a', op: '==' as const, value: 1 };
+    expect(samePipeline({ filter: [f, { ...f }] }, { filter: [{ ...f }, f] })).toBe(true);
+    expect(samePipeline({ summarize: [{ col: 'x', fn: 'sum', as: 'y' }] }, { summarize: [{ col: 'x', fn: 'mean', as: 'y' }] })).toBe(false);
+  });
 });
 
 describe('parseCsv', () => {
@@ -139,6 +154,11 @@ describe('parseCsv', () => {
       { id: 'S1', name: 'a,b', v: 1.5 },
       { id: 'S2', name: 'x "q"', v: null },
       { id: 'S3', name: 'c', v: 3 },
+    ]);
+  });
+  it('文字の列の空セルは ""、"NA" だけ null。数値の列の空は null（read.csv と同じ）', () => {
+    expect(parseCsv('g,v\nx,1\n,\nNA,3\n')).toEqual([
+      { g: 'x', v: 1 }, { g: '', v: null }, { g: null, v: 3 },
     ]);
   });
   it('一部が数値でない列は文字のまま', () => {
@@ -194,6 +214,10 @@ describe('pipelineToR', () => {
     expect(geom('scatter')).toContain('geom_point()');
     expect(geom('hist')).toContain('geom_histogram()');
     expect(pipelineToR({ chart: { kind: 'scatter', x: 'a', y: 'b', color: 'c' } }, 'x.csv')).toContain('color = c');
+  });
+  it('mutate の式の列名は、記号を含むときだけバッククォートで囲む', () => {
+    const code = pipelineToR({ mutate: [{ as: 'r', expr: '売上 / customers * 2' }] }, 'x.csv');
+    expect(code).toContain('mutate(r = 売上 / customers * 2)');
   });
   it('chart がなければ ggplot は出さない', () => {
     expect(pipelineToR(p, 'daily_sales.csv')).not.toContain('ggplot');

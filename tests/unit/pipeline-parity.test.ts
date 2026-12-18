@@ -15,7 +15,7 @@ const rscript = ['/usr/local/bin/Rscript', 'Rscript']
   .some((r) => r.status === 0);
 const rscriptCmd = spawnSync('/usr/local/bin/Rscript', ['--version']).status === 0 ? '/usr/local/bin/Rscript' : 'Rscript';
 
-const cases: { name: string; data: string; p: Pipeline }[] = [
+const cases: { name: string; data: string; p: Pipeline; dir?: string }[] = [
   { name: '1 店舗で絞って先頭', data: 'daily_sales.csv', p: { filter: [{ col: 'store_id', op: '==', value: 'S01' }], head: 5 } },
   {
     name: '2 in と複数キーの並べ替え', data: 'daily_sales.csv',
@@ -61,6 +61,13 @@ const cases: { name: string; data: string; p: Pipeline }[] = [
       arrange: [{ col: 'date' }], head: 30, chart: { kind: 'line', x: 'date', y: 'c' } },
   },
   { name: '11 店舗表と ヒストグラム', data: 'stores.csv', p: { filter: [{ col: 'area_type', op: '!=', value: '駅前' }], arrange: [{ col: 'floor_m2', desc: true }, { col: 'store_id' }], chart: { kind: 'hist', x: 'floor_m2' } } },
+  // 文字の列の空セル（"" のまま）で集計・絞り込みする。CSV は tests/r/fixtures/data/ に置く
+  { name: '12 空の文字セルでグループ分け', data: 'survey_blank.csv', dir: 'tests/r/fixtures',
+    p: { group: ['dept'], summarize: [{ col: 'score', fn: 'sum', as: 's' }, { col: 'score', fn: 'count', as: 'n' }, { col: 'score', fn: 'mean', as: 'm' }] } },
+  { name: '13 空の文字セルで絞り込む', data: 'survey_blank.csv', dir: 'tests/r/fixtures',
+    p: { filter: [{ col: 'dept', op: '==', value: '' }], arrange: [{ col: 'id', desc: true }] } },
+  { name: '14 空でない文字セルだけに絞る', data: 'survey_blank.csv', dir: 'tests/r/fixtures',
+    p: { filter: [{ col: 'dept', op: '!=', value: '' }], arrange: [{ col: 'dept' }, { col: 'id' }] } },
 ];
 
 const same = (a: Cell | undefined, b: Cell | undefined): boolean => {
@@ -75,10 +82,10 @@ const same = (a: Cell | undefined, b: Cell | undefined): boolean => {
 describe.skipIf(!rscript)('JS と R の結果がそろう', () => {
   it(`${cases.length} 通りのパイプラインで同じ結果になる`, () => {
     const prepared = cases.map((c) => {
-      const rows = parseCsv(readFileSync(resolve(root, 'public/data', c.data), 'utf8'));
-      return { name: c.name, code: pipelineToR(c.p, c.data), pipeline: c.p, hasChart: !!c.p.chart, expected: runPipeline(rows, c.p) as Row[] };
+      const rows = parseCsv(readFileSync(resolve(root, c.dir ?? 'public', 'data', c.data), 'utf8'));
+      return { name: c.name, code: pipelineToR(c.p, c.data), cwd: c.dir ?? 'public', pipeline: c.p, hasChart: !!c.p.chart, expected: runPipeline(rows, c.p) as Row[] };
     });
-    writeFileSync(resolve(root, 'tests/r/parity_cases.json'), JSON.stringify(prepared.map(({ name, code, hasChart, expected }) => ({ name, code, hasChart, expected })), (_k, v) =>
+    writeFileSync(resolve(root, 'tests/r/parity_cases.json'), JSON.stringify(prepared.map(({ name, code, cwd, hasChart, expected }) => ({ name, code, cwd, hasChart, expected })), (_k, v) =>
       typeof v === 'number' && !Number.isFinite(v) ? { __nonfinite: String(v) } : v));
     const res = spawnSync(rscriptCmd, ['tests/r/pipeline_parity.R'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
     expect(res.status, res.stderr).toBe(0);

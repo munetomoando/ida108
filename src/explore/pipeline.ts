@@ -267,12 +267,12 @@ function norm(p: Pipeline): unknown {
   const filter = nz(p.filter)?.map((f) => ({
     col: f.col, op: f.op,
     value: f.op === 'in' ? [...(Array.isArray(f.value) ? f.value : [f.value])].sort(cmpNullLast) : f.value,
-  })).sort((a, b) => JSON.stringify(a) < JSON.stringify(b) ? -1 : 1);
+  })).sort((a, b) => { const x = JSON.stringify(a), y = JSON.stringify(b); return x < y ? -1 : x > y ? 1 : 0; });
   return {
     filter,
     mutate: nz(p.mutate)?.map((m) => ({ as: m.as, expr: m.expr.replace(/\s+/g, '') })),
     group: nz(p.group),
-    summarize: nz(p.summarize),
+    summarize: nz(p.summarize)?.map((a) => ({ col: a.col, fn: a.fn, as: a.as })),
     arrange: nz(p.arrange)?.map((a) => ({ col: a.col, desc: !!a.desc })),
     head: p.head,
     chart: p.chart ? { kind: p.chart.kind, x: p.chart.x, y: p.chart.y, color: p.chart.color } : undefined,

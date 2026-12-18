@@ -1,11 +1,11 @@
 # JS の pipelineToR が作った R のコードを実際に動かし、結果を JSON に書き出す。
 #   Rscript tests/r/pipeline_parity.R      （ids108 のフォルダで実行。通常は npm test が呼ぶ）
-# 入力  tests/r/parity_cases.json   [{name, code, hasChart, expected}]
+# 入力  tests/r/parity_cases.json   [{name, code, cwd, hasChart, expected}]
 # 出力  tests/r/parity_results.json [{name, rows}]   JS との突き合わせは pipeline-parity.test.ts が行う
 suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(jsonlite) })
 
 cases <- fromJSON("tests/r/parity_cases.json", simplifyVector = FALSE)
-setwd("public")   # コードは read.csv("data/…") と書くので、data/ の親で動かす
+root <- getwd()   # コードは read.csv("data/…") と書くので、各ケースの cwd（data/ の親）で動かす
 
 to_rows <- function(df) {
   df <- as.data.frame(ungroup(df))
@@ -22,6 +22,7 @@ to_rows <- function(df) {
 }
 
 results <- lapply(cases, function(cs) {
+  setwd(file.path(root, cs$cwd))
   env <- new.env(parent = globalenv())
   last <- NULL
   for (e in parse(text = cs$code)) last <- withVisible(eval(e, env))$value
@@ -29,5 +30,6 @@ results <- lapply(cases, function(cs) {
   if (isTRUE(cs$hasChart)) invisible(ggplot_build(last))   # グラフのコードが最後まで通ることも確かめる
   list(name = cs$name, rows = to_rows(df))
 })
-write(toJSON(results, auto_unbox = TRUE, null = "null", na = "null", digits = NA), "../tests/r/parity_results.json")
+setwd(root)
+write(toJSON(results, auto_unbox = TRUE, null = "null", na = "null", digits = NA), file.path(root, "tests/r/parity_results.json"))
 cat("R:", length(results), "件を実行しました\n")
