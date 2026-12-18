@@ -114,6 +114,8 @@ describe('089 立地の種類ごとの1店1日の売上', () => {
     const rows = ds.filter((r) => area.get(String(r.store_id)) === '駅前');
     expect(man1(mean(rows.map((r) => Number(r.sales_yen))))).toBe('6.6');
     expect(rows.length / (6 * 731)).toBe(8);
+    expect(new Set(ds.map((r) => r.category)).size).toBe(8);
+    expect(JSON.stringify(W('089').quiz)).toContain('8つの分類');
     expect(s.reveal).toContain('駅前で約6.6万円');
   });
 });
@@ -267,6 +269,8 @@ describe('095 候補地の点数', () => {
       expect(s.result).toContain(t);
     expect([r[3].chg, r[4].chg]).toEqual([3830, -1046]);
     expect((r[0].score - r[1].score).toFixed(1)).toBe('1.6');
+    expect(s.reveal).toContain('データが示したことではありません。点数の差も約1.6点と小さく');
+    expect(s.request.text).toContain('教材のために決めた候補地の設定です');
   });
   it('w = 10000 にすると江東区が1位', () => {
     const r = score(10000);
@@ -297,7 +301,7 @@ describe('096 出店の候補を1つに絞る', () => {
     const r = score(100000);
     expect(r.map((x) => Math.round(x.score))).toEqual([56, 54, 46, 41, 39]);
     for (const t of ['中野区（約56点）と立川市（約54点）', '江東区（約46点）', '市川市（約41点）', '春日部市（約39点）']) expect(s.result).toContain(t);
-    for (const t of ['約52.5万円', '約40.6万円', '約37.0万円', '約36.3万円', '約566円', '−0.42', '約44.5万〜66.3万円', '約36万〜41万円', '約34万人と約19万人', '約9%'])
+    for (const t of ['約52.5万円', '約40.6万円', '約37.0万円', '約36.3万円', '約566円', '−0.42', '約44.5万〜66.3万円', '約36万〜41万円', '約34万人と約19万人。総務省、2026年1月1日現在', '約9%'])
       expect(s.reveal).toContain(t);
     expect([Math.round(r[0].pop / 10000), Math.round(r[1].pop / 10000)]).toEqual([34, 19]);
     expect([Math.round(A['住宅地'].expect / 10000), Math.round(A['オフィス'].expect / 10000)]).toEqual([36, 41]);
