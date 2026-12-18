@@ -4,6 +4,9 @@
 //     repo.r-wasm.org から取り、public/webr-repo/bin/emscripten/contrib/<R の版>/ に PACKAGES の索引と .tgz で置く。
 //     webR の installPackages（webr::install）は <repo>/bin/emscripten/contrib/<major.minor>/PACKAGES を読み、
 //     <パッケージ>_<版>.tgz（索引つきの VFS イメージ）を取り込む（webR 0.6.0 の packages/webr/R/install.R）。
+//  3. 使うパッケージの版と MD5 は content/packages.lock.json に固定する。索引や取ったファイルがこれと合わなければ止まる
+//     （repo.r-wasm.org の版が上がっても、黙って別の版を同梱しない）。版を上げるときは、--refresh --write-lock で
+//     取り直して一覧を書き直し、R のテストと E2E を通してからコミットする。
 // 取得済みのファイルは取り直さない。索引から取り直すときは --refresh を付ける。
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -15,6 +18,8 @@ const dist = join(root, 'node_modules/webr/dist');
 const outWebr = join(root, 'public/webr');
 const UPSTREAM = 'https://repo.r-wasm.org';
 const refresh = process.argv.includes('--refresh');
+const writeLock = process.argv.includes('--write-lock');
+const lockPath = join(root, 'content/packages.lock.json');
 
 const webrVersion = JSON.parse(readFileSync(join(root, 'node_modules/webr/package.json'), 'utf8')).version;
 if (webrVersion !== '0.6.0') throw new Error(`webR の版が想定（0.6.0）と違います: ${webrVersion}`);
@@ -100,17 +105,52 @@ const missing = wanted.filter((p) => !index[p]);
 if (missing.length) throw new Error(`索引に ${missing.join(', ')} がありません。--refresh を付けて取り直してください`);
 
 const names = Object.keys(index).sort();
+const md5 = (buf) => createHash('md5').update(buf).digest('hex');
+
+// 固定した一覧（packages.lock.json）と、索引の版・MD5 を比べる。合わなければ取りに行く前に止める
+const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, 'utf8')) : null;
+if (!writeLock) {
+  if (!lock) throw new Error('content/packages.lock.json がありません。node scripts/vendor-webr.mjs --write-lock で作ってください');
+  if (lock.webr !== webrVersion || lock.r !== R_VER) {
+    throw new Error(`packages.lock.json の webR・R の版（${lock.webr}・${lock.r}）が、いまの版（${webrVersion}・${R_VER}）と違います`);
+  }
+  const want = lock.packages ?? {};
+  const diff = [];
+  for (const p of new Set([...Object.keys(want), ...names])) {
+    const a = want[p];
+    const b = index[p];
+    if (!a) diff.push(`${p}: 一覧にないパッケージが索引にあります（${b.Version}）`);
+    else if (!b) diff.push(`${p}: 一覧のパッケージ（${a.version}）が索引にありません`);
+    else if (a.version !== b.Version) diff.push(`${p}: 一覧は ${a.version}、索引は ${b.Version}`);
+    else if (b.MD5sum && a.md5 !== b.MD5sum) diff.push(`${p}: MD5 が一覧と索引で違います`);
+  }
+  if (diff.length) {
+    throw new Error(`パッケージが content/packages.lock.json と合いません。\n  ${diff.join('\n  ')}\n` +
+      '版を上げるときは --refresh --write-lock で一覧を書き直し、テストを通してからコミットしてください');
+  }
+}
+
 for (const p of names) {
   const rec = index[p];
   const file = `${p}_${rec.Version}.tgz`;
   const dst = join(outRepo, file);
-  const md5ok = (buf) => !rec.MD5sum || createHash('md5').update(buf).digest('hex') === rec.MD5sum;
+  const md5ok = (buf) => !rec.MD5sum || md5(buf) === rec.MD5sum;
   if (existsSync(dst) && md5ok(readFileSync(dst))) continue;
   console.log(`取得: ${file}`);
   const buf = await download(`${UPSTREAM}/${contrib}/${file}`);
   if (!md5ok(buf)) throw new Error(`${file} の MD5 が索引と一致しません`);
   writeFileSync(dst, buf);
 }
+// 置いたファイルの MD5 を、固定した一覧と比べる（--write-lock のときは、いまの中身で一覧を書く）
+const actual = Object.fromEntries(names.map((p) => [p, { version: index[p].Version, md5: md5(readFileSync(join(outRepo, `${p}_${index[p].Version}.tgz`))) }]));
+if (writeLock) {
+  writeFileSync(lockPath, JSON.stringify({ webr: webrVersion, r: R_VER, packages: actual }, null, 2) + '\n');
+  console.log(`content/packages.lock.json を書きました（${names.length} パッケージ）`);
+} else {
+  const bad = names.filter((p) => actual[p].md5 !== lock.packages[p].md5);
+  if (bad.length) throw new Error(`置いたファイルの MD5 が content/packages.lock.json と違います: ${bad.join(', ')}`);
+}
+
 // 取ったものだけの索引を書く（available.packages は PACKAGES.gz か PACKAGES を読む）
 const dcf = names
   .map((p) => Object.entries(index[p]).map(([k, v]) => `${k}: ${v}`).join('\n'))

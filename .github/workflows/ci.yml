@@ -54,7 +54,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: public/webr-repo
-          key: webr-repo-${{ hashFiles('content/packages.json', 'package-lock.json') }}
+          key: webr-repo-${{ hashFiles('content/packages.json', 'content/packages.lock.json', 'package-lock.json') }}
       - run: npm test
       # npm run build は、教材の検証（validate）→ webR 本体とパッケージの同梱（scripts/vendor-webr.mjs）→ 型検査 → ビルドの順に行う
       - run: npm run build
@@ -73,9 +73,16 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: public/webr-repo
-          key: webr-repo-${{ hashFiles('content/packages.json', 'package-lock.json') }}
+          key: webr-repo-${{ hashFiles('content/packages.json', 'content/packages.lock.json', 'package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # 本番と同じ base（/ids108/）でビルドしたものを、静的配信（vite preview）で確かめる。見本ページ（#/dev/...）を入れたビルドを使い、公開用の dist とは分ける
+      - name: 本番の base での E2E
+        run: |
+          VITE_IDS108_DEV_PAGES=1 npx vite build --outDir dist-e2e
+          npx vite preview --outDir dist-e2e --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ids108/ > /dev/null && break; sleep 2; done
+          E2E_BASE_URL=http://localhost:4173/ids108/ npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: playwright-report, path: test-results }

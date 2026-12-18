@@ -5,7 +5,7 @@ R もプログラミングも初めての学部ゼミの学生が、90分の演�
 
 - 第1〜7回は、画面の部品で表の並べ替え・絞り込み・集計・グラフを操作します
 - 第8回からは、用意された R のコードを実行して分析を進め、ときどきコードの1か所を書き換えるクイズで書き方を学びます
-- R はブラウザの中で動きます（[webR](https://docs.r-wasm.org/webr/)）。webR 本体とパッケージ（dplyr・ggplot2）はサイトに同梱し、実行時に外部へ通信しません
+- R はブラウザの中で動きます（[webR](https://docs.r-wasm.org/webr/)）。webR 本体とパッケージ（dplyr・ggplot2）はサイトに同梱し、webR は外部へ通信しません（書体は Google Fonts から読み込みます。読み込めなくても端末の書体で表示します）。パッケージの版と MD5 は `content/packages.lock.json` に固定しています
 - 進捗はブラウザの localStorage（キー `ids108.v1`）にだけ保存します。学生番号・氏名は保存しません
 - 公開先（予定）：GitHub Pages の `/ids108/`
 
@@ -30,7 +30,31 @@ Rscript tests/r/test_synth.R         # 合成データに仕込んだ効果を�
 
 合成データは `Rscript data-raw/make_all.R` で作り直せます（乱数の種は固定）。
 
-GitHub Actions（`.github/workflows/ci.yml`）は、main への push でテスト・ビルドを行い GitHub Pages へ公開します。R のテストと E2E は、Actions の画面の「Run workflow」で full にチェックを入れたときだけ実行します。
+### 本番と同じ base（`/ids108/`）で E2E を通す
+
+`npm run test:e2e` は開発サーバー（base `/`）で確かめます。GitHub Pages と同じ base でビルドしたものを確かめるときは、見本ページ（`#/dev/...`）を入れたビルドを `dist-e2e/` に作り（公開用の `dist/` とは分けます）、`vite preview` で配信してから E2E を流します。
+
+```
+npm run vendor
+VITE_IDS108_DEV_PAGES=1 npx vite build --outDir dist-e2e
+npx vite preview --outDir dist-e2e --port 4173 --strictPort      # 別の端末で動かしたままにする
+E2E_BASE_URL=http://localhost:4173/ids108/ npm run test:e2e
+```
+
+### webR のパッケージの版を上げる
+
+`npm run vendor` は、`content/packages.lock.json` の版・MD5 と合わないパッケージがあると止まります。版を上げるときは `node scripts/vendor-webr.mjs --refresh --write-lock` で取り直して一覧を書き直し、R のテストと E2E を通してからコミットします。
+
+GitHub Actions（`.github/workflows/ci.yml`）は、main への push でテスト・ビルドを行い GitHub Pages へ公開します。R のテストと E2E（開発サーバーと、本番と同じ base の両方）は、Actions の画面の「Run workflow」で full にチェックを入れたときだけ実行します。
+
+## 公開の手順
+
+1. GitHub に private のリポジトリ `ids108` を作り、push する（先生の指示を受けてから行う）
+2. 先生の手作業：GitHub のリポジトリの Settings → Pages を開き、Build and deployment の Source を「GitHub Actions」にする
+3. main に push すると、Actions の ci がテスト・ビルドをして GitHub Pages に公開する。Actions の画面で ci が緑になったことを確かめる
+4. 公開先 `https://<ユーザー名>.github.io/ids108/` を開き、目次と R のステップ（第8回以降）が動くことを確かめる（例：`curl -I https://<ユーザー名>.github.io/ids108/webr/R.wasm` が 200 を返す）
+
+private のリポジトリで GitHub Pages を使うには、GitHub の有料プラン（Pro・Team など）か、教育機関向けの特典が必要です。
 
 ## 構成
 
@@ -51,9 +75,17 @@ docs/                      設計書・実装計画・データの根拠
 
 ## データの出典
 
-社内のデータ（売上・来店客数など）は合成データです。合成の仮定と、現場の傾向として使った公的統計・研究の出典（ページと取得日）は `docs/20261218ids108データの根拠.html` にまとめています。気温などの気象データは、気象庁「過去の気象データ」を加工したものです。
+社内のデータ（売上・来店客数など）は合成データです。合成の仮定と、現場の傾向として使った公的統計・研究の出典（ページと取得日）は `docs/20261218ids108データの根拠.html` にまとめています。
+
+次のファイルは、公的なデータを加工したものです（取得日は各ファイルの `retrieved` の列か、データの根拠に書いています）。
+
+- `public/data/weather.csv`：気象庁「過去の気象データ」（東京）を加工
+- `public/data/holidays.csv`：内閣府「国民の祝日」を加工
+- `public/data/min_wage.csv`：厚生労働省「地域別最低賃金の全国一覧」（https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/）の「地域別最低賃金改定状況」を、都道府県×年度に並べ替えて加工（`data-raw/fetch_minwage.R`）
+- `public/data/population.csv`：総務省「住民基本台帳に基づく人口、人口動態及び世帯数」（https://www.soumu.go.jp/main_sosiki/jichi_gyousei/daityo/jinkou_jinkoudoutai-setaisuu.html）の市区町村別の人口・世帯数から、1都3県の区市町村の行を取り出して加工（`data-raw/fetch_population.R`）
 
 ## ライセンス
 
 - プログラムは MIT ライセンスです（[LICENSE](LICENSE)）
 - 本文・課題・確認問題・週の構成（`content/`）と、設計書などの文書（`docs/`）は CC BY 4.0 です（[LICENSE-CONTENT](LICENSE-CONTENT)）
+- 合成データ（`public/data/` のうち、上の公的なデータを加工したもの以外）と、それを作るコード（`data-raw/`）は、リポジトリの [LICENSE](LICENSE)（MIT ライセンス）に従います。公的なデータ を加工したファイルを使うときは、上の出典を表示してください

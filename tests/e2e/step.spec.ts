@@ -117,22 +117,26 @@ test('幅 390px で R のステップを開くと PC で開く案内が出て、
 });
 
 // 108 ステップの本体はすべてそろっているので、「準備中」の表示は fixture で確かめる。
-// 開発サーバーが返す src/content/loader.ts から、ステップ 108 の本体の読み込み（import.meta.glob の1項目）を消し、
-// 目次にはあるが本体のないステップを作る
+// 読み込み（import.meta.glob）の一覧から、ステップ 108 の本体の1項目を消し、目次にはあるが本体のないステップを作る。
+// 開発サーバーでは src/content/loader.ts、ビルドしたもの（vite preview・本番の base）では assets/index-*.js に一覧がある
 test('目次にあって本体のないステップは「準備中」と出る', async ({ page }) => {
   const cat = JSON.parse(readFileSync('content/weeks.json', 'utf8')) as { weeks: { steps: { id: string }[] }[] };
   const ids = cat.weeks.flatMap((w) => w.steps.map((s) => s.id));
   expect(ids.every((id) => existsSync(`content/steps/${id}.json`)), '本体のないステップがあります').toBe(true);
   const id = '108';
-  await page.route('**/src/content/loader.ts*', async (route) => {
+  // 開発：`"../../content/steps/108.json": () => import("/content/steps/108.json?import")`
+  // ビルド：`"../../content/steps/108.json":()=>H(()=>import("./108-xxxx.js"),[])`
+  const entry = new RegExp(`"\\.\\./\\.\\./content/steps/${id}\\.json":\\s*\\(\\)\\s*=>\\s*(?:\\w+\\(\\(\\)=>)?import\\("[^"]+"\\)(?:,\\[\\]\\))?,?`);
+  let patched = 0;
+  await page.route(/\/(src\/content\/loader\.ts|assets\/index-[^/]*\.js)(\?|$)/, async (route) => {
     const res = await route.fetch();
     const src = await res.text();
-    const entry = new RegExp(`"\\.\\./\\.\\./content/steps/${id}\\.json": \\(\\) => import\\("[^"]+"\\),?`);
-    expect(src, 'loader.ts の import.meta.glob の書き方が変わりました').toMatch(entry);
+    if (entry.test(src)) patched++;
     await route.fulfill({ response: res, body: src.replace(entry, '') });
   });
   await page.goto(`./#/step/${id}`);
   await expect(page.getByText('このステップは準備中です。')).toBeVisible();
+  expect(patched, '読み込みの一覧（import.meta.glob）の書き方が変わりました').toBeGreaterThan(0);
   await page.goto('./#/');
   await expect(page.getByText(/経営会議で発表し、質問に答える（準備中）/)).toBeVisible();
 });
