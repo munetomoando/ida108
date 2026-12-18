@@ -57,9 +57,10 @@ const Chart = forwardRef<SVGSVGElement, Props>(function Chart({ rows, chart }, r
   if (!model) {
     return <p className="explore-note" role="status">このグラフを描くには、列の指定を確かめてください（{chart.kind === 'hist' ? '横軸に数値の列' : '横軸と縦軸の列'}が必要です）。</p>;
   }
-  const { yTicks, xTicks, xs, ys, marks, xLabel, yLabel, note, rotate, extra, left: L } = model;
-  const PW = W - L - M.r;
-  const h = H + extra;
+  const { yTicks, xTicks, xs, ys, marks, xLabel, yLabel, note, rotate, extra, left: L, right: R, legend } = model;
+  const PW = W - L - R;
+  const lg = legendLayout(legend ?? [], L, R, H + extra);
+  const h = H + extra + lg.height;
   const ty = M.t + PH + (rotate ? 12 : 18);
   return (
     <figure className="chart">
@@ -67,7 +68,7 @@ const Chart = forwardRef<SVGSVGElement, Props>(function Chart({ rows, chart }, r
         <rect x="0" y="0" width={W} height={h} fill="var(--surface)" />
         {yTicks.map((t) => (
           <g key={`y${t}`}>
-            <line x1={L} x2={W - M.r} y1={ys(t)} y2={ys(t)} stroke="var(--line-soft)" />
+            <line x1={L} x2={W - R} y1={ys(t)} y2={ys(t)} stroke="var(--line-soft)" />
             <text className="y-tick" x={L - 8} y={ys(t) + 4} textAnchor="end" fontSize="12" fill="var(--muted)">{fmt(t)}</text>
           </g>
         ))}
@@ -76,9 +77,15 @@ const Chart = forwardRef<SVGSVGElement, Props>(function Chart({ rows, chart }, r
             transform={rotate ? `rotate(-${ROTATE} ${xs(t.at)} ${ty})` : undefined}>{t.label}</text>
         ))}
         <line x1={L} x2={L} y1={M.t} y2={M.t + PH} stroke="var(--line)" />
-        <line x1={L} x2={W - M.r} y1={M.t + PH} y2={M.t + PH} stroke="var(--line)" />
+        <line x1={L} x2={W - R} y1={M.t + PH} y2={M.t + PH} stroke="var(--line)" />
         {marks}
-        <text x={L + PW / 2} y={h - 8} textAnchor="middle" fontSize="13" fill="var(--ink)">{xLabel}</text>
+        <text x={L + PW / 2} y={H + extra - 8} textAnchor="middle" fontSize="13" fill="var(--ink)">{xLabel}</text>
+        {lg.items.map((it) => (
+          <g key={`lg${it.label}`} className="chart-legend">
+            <circle cx={it.x + 5} cy={it.y - 4} r="5" fill={it.color} />
+            <text x={it.x + 14} y={it.y} fontSize={TICK_FS} fill="var(--ink)">{it.label}</text>
+          </g>
+        ))}
         <text className="y-title" x={14} y={M.t + PH / 2} textAnchor="middle" fontSize="13" fill="var(--ink)" transform={`rotate(-90 14 ${M.t + PH / 2})`}>{yLabel}</text>
       </svg>
       {note && <figcaption className="explore-note">{note}</figcaption>}
@@ -93,6 +100,10 @@ type Model = {
   marks: JSX.Element[]; xLabel: string; yLabel: string; note?: string;
   /** 左の余白（縦軸の目盛りの文字がいちばん長いものに合わせる） */
   left: number;
+  /** 右の余白（折れ線の最後の点の日付が入るだけ広げる） */
+  right: number;
+  /** 色分けしたときの凡例（群の名前と色） */
+  legend?: { label: string; color: string }[];
   /** 横軸の文字を回すか。回すときは、下に extra だけ高さを足す */
   rotate: boolean; extra: number;
 };
@@ -101,16 +112,30 @@ type Base = Omit<Model, 'rotate' | 'extra'>;
 /** 横軸の文字が隣の文字の間隔より長ければ回し、回した文字が入るだけ図の下を広げる */
 export function layoutTicks(m: Base): Model {
   const pos = m.xTicks.map((t) => m.xs(t.at));
-  let gap = W - m.left - M.r;
+  let gap = W - m.left - m.right;
   for (let i = 1; i < pos.length; i++) gap = Math.min(gap, pos[i] - pos[i - 1]);
   const widest = Math.max(0, ...m.xTicks.map((t) => labelWidth(t.label)));
   const rotate = pos.length > 1 && widest + 4 > gap;
-  // 回さないときは、図の左右の端からはみ出す文字（端に近い最後の日付など）を出さない
+  // 回さないときは、図の左右の端からはみ出す文字を出さない（安全網。折れ線の最後の日付は右の余白を広げて収める）
   if (!rotate) return { ...m, xTicks: m.xTicks.filter((t) => { const x = m.xs(t.at), w = labelWidth(t.label) / 2; return x - w >= 0 && x + w <= W; }), rotate, extra: 0 };
   const r = (ROTATE * Math.PI) / 180;
   // 軸から下へ：目盛りの文字（回した高さ）＋ 軸の名前
   const need = 12 + widest * Math.sin(r) + TICK_FS * Math.cos(r) + 28;
   return { ...m, rotate, extra: Math.max(0, Math.ceil(need - M.b)) };
+}
+
+/** 凡例の並べ方：図の下に、左から群の名前と色を並べ、入らなければ次の行へ送る */
+export function legendLayout(legend: { label: string; color: string }[], L: number, R: number, top: number) {
+  const LINE = 18;
+  const items: { x: number; y: number; label: string; color: string }[] = [];
+  let x = L, line = 0;
+  for (const it of legend) {
+    const w = 14 + labelWidth(it.label) + 16;
+    if (x > L && x + w > W - R) { x = L; line++; }
+    items.push({ ...it, x, y: top + 4 + LINE * (line + 1) - 4 });
+    x += w;
+  }
+  return { items, height: legend.length ? LINE * (line + 1) + 8 : 0 };
 }
 
 function linear(d0: number, d1: number, r0: number, r1: number) {
@@ -149,7 +174,7 @@ function buildHist(rows: Row[], x: string, L: number): Base | null {
     <rect key={i} x={xs(edges[i]) + 1} y={ys(n)} width={Math.max(1, xs(edges[i + 1]) - xs(edges[i]) - 2)} height={M.t + PH - ys(n)} fill="var(--accent)" stroke="var(--line)" />
   ));
   const step = Math.ceil(edges.length / 8);
-  return { left: L, yTicks, xs, ys, marks, xTicks: edges.filter((_, i) => i % step === 0).map((e) => ({ at: e, label: fmt(e) })), xLabel: x, yLabel: '件数' };
+  return { left: L, right: M.r, yTicks, xs, ys, marks, xTicks: edges.filter((_, i) => i % step === 0).map((e) => ({ at: e, label: fmt(e) })), xLabel: x, yLabel: '件数' };
 }
 
 function buildScatter(rows: Row[], c: NonNullable<Pipeline['chart']>, L: number): Base | null {
@@ -170,13 +195,13 @@ function buildScatter(rows: Row[], c: NonNullable<Pipeline['chart']>, L: number)
     <circle key={i} cx={xs(p.x)} cy={ys(p.y)} r="3" fill={COLORS[groups.indexOf(p.g) % COLORS.length]} fillOpacity="0.6" />
   ));
   return {
-    left: L, yTicks, xs, ys, marks, xTicks: xt.map((t) => ({ at: t, label: fmt(t) })), xLabel: c.x, yLabel: c.y!,
+    left: L, right: M.r, yTicks, xs, ys, marks, xTicks: xt.map((t) => ({ at: t, label: fmt(t) })), xLabel: c.x, yLabel: c.y!,
+    legend: c.color ? groups.map((g, i) => ({ label: g, color: COLORS[i % COLORS.length] })) : undefined,
     note: stride > 1 ? `点が多いため、${pts.length.toLocaleString('ja-JP')} 件のうち ${shown.length.toLocaleString('ja-JP')} 件だけを描いています。` : undefined,
   };
 }
 
 function buildCategorical(rows: Row[], c: NonNullable<Pipeline['chart']>, L: number): Base | null {
-  const PW = W - L - M.r;
   const all = rows.map((r) => ({ x: r[c.x], y: num(r[c.y!]) })).filter((p) => p.y !== null) as { x: string | number | null; y: number }[];
   if (all.length === 0) return null;
   const cut = all.length > MAX_BARS && c.kind === 'bar';
@@ -186,19 +211,24 @@ function buildCategorical(rows: Row[], c: NonNullable<Pipeline['chart']>, L: num
   const yTicks = niceTicks(ymin, ymax, 5);
   const ys = linear(yTicks[0], yTicks[yTicks.length - 1], M.t + PH, M.t);
   const n = data.length;
-  const slot = PW / n;
-  const xs = (i: number) => L + slot * (i + 0.5);
   const label = (v: string | number | null) => (v === null ? 'NA' : String(v));
-  // 棒は1本ずつ名前を付ける（最大 MAX_BARS 本。文字が長ければ回す）。間引くのは日付など順のある軸の折れ線だけで、
-  // 10個ほどに、かつ隣の文字と重ならない間隔に間引く
   const labels = data.map((d) => label(d.x));
   const widest = Math.max(0, ...labels.map((s) => labelWidth(s)));
+  // 折れ線は最後の点（いちばん新しい日付など）に必ず名前を付けるので、その文字が点の真下に中央そろえで入るだけ右の余白を広げる
+  //   最後の点の位置は W − R − slot/2、slot = (W − L − R)/n。点＋文字の幅の半分 ≤ W − 4 になる R を求める
+  const lastHalf = labelWidth(labels[n - 1]) / 2;
+  const R = c.kind === 'bar' ? M.r : Math.max(M.r, Math.ceil((lastHalf + 4 - (W - L) / (2 * n)) / (1 - 1 / (2 * n))));
+  const PW = W - L - R;
+  const slot = PW / n;
+  const xs = (i: number) => L + slot * (i + 0.5);
+  // 棒は1本ずつ名前を付ける（最大 MAX_BARS 本。文字が長ければ回す）。間引くのは日付など順のある軸の折れ線だけで、
+  // 10個ほどに、かつ隣の文字と重ならない間隔に、最後の点から数えて間引く
   const every = c.kind === 'bar' ? 1 : Math.max(Math.ceil(n / 10), Math.ceil((widest + 8) / slot));
-  const xTicks = labels.map((s, i) => ({ at: i, label: s })).filter((_, i) => i % every === 0);
+  const xTicks = labels.map((s, i) => ({ at: i, label: s })).filter((_, i) => (n - 1 - i) % every === 0);
   const base = ys(Math.max(0, yTicks[0]));
   const marks = c.kind === 'bar'
     ? data.map((d, i) => <rect key={i} x={xs(i) - slot * 0.4} y={Math.min(ys(d.y), base)} width={slot * 0.8} height={Math.abs(base - ys(d.y))} fill="var(--accent)" stroke="var(--line)" />)
     : [<polyline key="l" fill="none" stroke="var(--accent)" strokeWidth="2" points={data.map((d, i) => `${xs(i)},${ys(d.y)}`).join(' ')} />];
   const note = cut ? `行が多いため、最初の ${MAX_BARS} 本だけを描いています。` : undefined;
-  return { left: L, yTicks, xs, ys, marks, xTicks, xLabel: c.x, yLabel: c.y!, note };
+  return { left: L, right: R, yTicks, xs, ys, marks, xTicks, xLabel: c.x, yLabel: c.y!, note };
 }

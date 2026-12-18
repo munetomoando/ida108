@@ -76,7 +76,11 @@ describe('横軸の文字が長いとき（棒グラフ）', () => {
     const rows = Array.from({ length: 31 }, (_, i) => ({ d: `2025-12-${String(i + 1).padStart(2, '0')}`, t: 5_800_000 + i * 100_000 }));
     const m = build(rows, { kind: 'line', x: 'd', y: 't' })!;
     expect(m.rotate).toBe(false);
-    // 右端の点（12月31日）の日付は、図の右端からはみ出すので出さない
+    // 最後の点（12月31日）の日付が、点の真下に出て、図の右端からはみ出さない
+    const last = m.xTicks.at(-1)!;
+    expect(last.label).toBe('2025-12-31');
+    expect(last.at).toBe(30);
+    expect(m.right).toBeGreaterThan(16);
     for (const t of m.xTicks) expect(m.xs(t.at) + labelWidth(t.label) / 2).toBeLessThanOrEqual(640);
   });
 });
@@ -93,5 +97,19 @@ describe('縦軸の目盛りの文字が長いとき', () => {
   it('目盛りの文字が短いときは、左の余白はもとの64のまま', () => {
     const m = build([{ a: 'x', b: 97 }], { kind: 'bar', x: 'a', y: 'b' })!;
     expect(m.left).toBe(64);
+  });
+});
+
+describe('点の図の色分け', () => {
+  it('色分けの列があれば、群の名前と色の凡例を付け、図の下に収める', async () => {
+    const { legendLayout } = await import('../../src/components/Chart');
+    const rows = [{ x: 1, y: 2, g: 'おでん' }, { x: 2, y: 3, g: 'からあげ' }, { x: 3, y: 1, g: 'おでん' }];
+    const m = build(rows, { kind: 'scatter', x: 'x', y: 'y', color: 'g' })!;
+    expect(m.legend!.map((l) => l.label)).toEqual(['おでん', 'からあげ']);
+    expect(new Set(m.legend!.map((l) => l.color)).size).toBe(2);
+    const lg = legendLayout(m.legend!, m.left, m.right, 360);
+    expect(lg.height).toBeGreaterThan(0);
+    for (const it of lg.items) expect(it.x + 14 + labelWidth(it.label)).toBeLessThanOrEqual(640 - m.right);
+    expect(build(rows, { kind: 'scatter', x: 'x', y: 'y' })!.legend).toBeUndefined();
   });
 });

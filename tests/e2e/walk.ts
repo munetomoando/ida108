@@ -170,6 +170,8 @@ async function doExplore(page: Page, work: ExploreWork) {
     await page.getByRole('button', { name: 'これでよい' }).click();
   }
   await expect(stage(page, 4)).toBeVisible();
+  // 図を書き換えないステップ（図が固定のもの）でも、図があれば軸の文字を確かめる
+  if (await page.locator('.chart-svg').count()) await expectTicksApart(page);
   if (work.answerFrom) {
     const r = runPipeline(csv(work.data), work.goal ?? work.pipeline);
     await expect(stage(page, 4)).toContainText(fmt(r[work.answerFrom.row][work.answerFrom.col]));

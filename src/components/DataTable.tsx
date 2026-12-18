@@ -1,4 +1,5 @@
 import type { Row } from '../explore/pipeline';
+import { fmtCell } from '../content/format';
 
 const SHOW = 50;
 
@@ -20,7 +21,7 @@ export default function DataTable({ rows, columns }: { rows: Row[]; columns: str
               <tr key={i}>
                 {columns.map((c) => {
                   const v = r[c];
-                  return <td key={c} className={typeof v === 'number' ? 'num' : undefined}>{v === null || v === undefined ? 'NA' : typeof v === 'number' ? fmtNum(v) : v}</td>;
+                  return <td key={c} className={typeof v === 'number' ? 'num' : undefined}>{v === null || v === undefined ? 'NA' : typeof v === 'number' ? fmtCell(v) : v}</td>;
                 })}
               </tr>
             ))}
@@ -32,4 +33,3 @@ export default function DataTable({ rows, columns }: { rows: Row[]; columns: str
   );
 }
 
-const fmtNum = (v: number) => (Number.isInteger(v) ? v.toLocaleString('ja-JP') : String(Number(v.toPrecision(6))));

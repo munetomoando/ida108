@@ -119,7 +119,7 @@ describe('011 杯数が増え始める気温', () => {
       expect(s.reveal).toContain(`${t}℃台で約${Number(v).toLocaleString('ja-JP')}杯`);
     }
   });
-  it('暑い日にも約420杯（26℃以上の平均）', () => {
+  it('暑い日にも約420杯（22℃以上の日の平均）', () => {
     expect(Math.abs(Number(avg([HC, { col: 'temp_mean', op: '>=', value: 22 }]).avg_qty) - 420)).toBeLessThan(10);
     expect(s.reveal).toContain('約420杯');
   });
