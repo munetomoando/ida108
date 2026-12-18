@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="author" content="安藤至大">
+<title>ids108 実装計画</title>
+<style>
+  body { font-family: "Noto Sans JP", sans-serif; background: #fffcf5; color: #1d2140; max-width: 56em; margin: 2em auto; padding: 0 1em; line-height: 1.8; }
+  h1, h2, h3 { font-family: "Zen Maru Gothic", sans-serif; }
+  h3 { border-top: 2px solid #1d2140; padding-top: .8em; margin-top: 2em; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+  th, td { border: 1px solid #1d2140; padding: .4em .6em; vertical-align: top; text-align: left; }
+  th { background: #fff3cf; }
+  code { background: #eef1fd; padding: 0 .3em; border-radius: 4px; }
+  pre { background: #eef1fd; padding: .8em 1em; border-radius: 6px; overflow-x: auto; line-height: 1.5; font-size: .9em; }
+  ul.steps { list-style: none; padding-left: .5em; }
+  ul.steps li::before { content: "☐ "; }
+  .note { background: #fff3cf; padding: .6em 1em; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>ids108 実装計画</h1>
+<p>2026-12-18 · 安藤至大</p>
+
+<div class="note">
+<p><strong>実装する人へ</strong>：この計画は、タスクごとに superpowers:subagent-driven-development（推奨）または superpowers:executing-plans で進める。各ステップの「☐」を1つずつ片付ける。</p>
+</div>
+
+<p><strong>目的</strong>：90分×14回で終わるビジネスデータ分析の入門 Web 教材（108ステップ）を作り、GitHub Pages で公開できる状態にする。</p>
+<p><strong>作りの要点</strong>：gt108 を土台にする。週の目次、短いステップ、4択、カード、進捗の保存はそのまま使う。da108 からは、webR の実行・判定・エラーの日本語化を移す。前半の画面の操作は「パイプライン」（絞り込み→集計→並べ替え→グラフ）を1つのデータ構造で表す。同じ構造から、JS での計算結果と R のコードの両方を作る。これにより、第8回で「画面でやったことは、コードではこう書く」を同じ結果で見せられる。</p>
+<p><strong>技術</strong>：React 18・Vite 6・TypeScript・Vitest・Playwright・webR 0.6.0（da108 と同じ版。外部から読まず同梱）・R（合成データの生成とテスト）。</p>
+<p><strong>設計書</strong>：<code>docs/20261218ids108設計書.html</code>（以下「設計書」）。実装する人は、この計画と設計書の両方を読む。</p>
+
+<h2>全体の決まり（すべてのタスクに当てはまる）</h2>
+<ul>
+  <li>場所：<code>/Users/munetomoando/claude-work/nuce/seminar-study/ids108/</code>。gt108・da108・DA101 のフォルダは読むだけで、変えない</li>
+  <li>1回8ステップ、1ステップ約10分。第1〜13回で104ステップ、第14回は4ステップ。ステップ番号は第n回が <code>(n-1)*8+1</code>〜<code>n*8</code>（第14回は105〜108）</li>
+  <li>第1〜7回は画面の操作、第8回から R。R のステップでは、学生は用意されたコードを実行し、クイズのときだけ1か所を書き換える</li>
+  <li>1ステップの型：依頼 → 予想 → 操作・実行 → 結果 → 種明かしと命名 → 確認（設計書7章）</li>
+  <li>進捗は localStorage のキー <code>ids108.v1</code>。学生番号・氏名は保存しない</li>
+  <li>公開先は <code>munetomoando.github.io/ids108/</code>（Vite の base は <code>/ids108/</code>）。GitHub のリポジトリ作成・push・公開は、先生の指示を受けてから行う</li>
+  <li>webR 本体とパッケージは GitHub Pages に同梱する。実行時に <code>*.r-wasm.org</code> へ通信しない</li>
+  <li>R のパッケージは <code>dplyr</code> と <code>ggplot2</code> だけにする（作り手の判断。読み込み時間を短くするため）。CSV は R の <code>read.csv()</code> で読む</li>
+  <li>実在の企業名・商標・ブランドは使わない。会社・取引先・競合はすべて架空の名前にする</li>
+  <li>架空の会社であることの表示は、全ステップの依頼の下に、次の文のとおり出す：「Open24H と取引先・競合は架空の会社で、売上などの社内のデータは教材用に作ったものです。」</li>
+  <li>現場の傾向として示す数値には、出典（ページの URL と取得日）を <code>docs/20261218ids108データの根拠.html</code> に書く</li>
+  <li>見た目は <code>DESIGN.md</code>（gt108 のものを写し、名前だけ ids108 に変える）の色・書体・部品だけを使う</li>
+  <li>UI の文言は自然な日本語にし、正式な用語を使う。手法の用語は「命名」の段より前に出さない</li>
+  <li>本文で説明した数値は、テストで検算する（<code>tests/unit/steps-numbers-wNN.test.ts</code>）</li>
+  <li>ファイル名：文書は <code>YYYYMMDD内容.html</code>。コードと決まった名前のファイル（<code>README.md</code>・<code>CLAUDE.md</code>・<code>DESIGN.md</code>）は除く</li>
+  <li>コミットはタスクごとに行う。コミットの文面は日本語で書く。push はしない</li>
+</ul>
+
+<h2>見落としやすい使われ方（各タスクのテストに入れる）</h2>
+<ol>
+  <li><strong>R が起動しない・遅い</strong>（学内の回線が細い、PC のメモリが少ない）：ステップの依頼・予想・種明かし・確認は R なしでも読めて答えられる。R の欄には、状況と「もう一度試す」ボタンを出す → タスク6・7</li>
+  <li><strong>学生がコードを壊す</strong>（括弧の閉じ忘れ、無限ループ）：エラーは日本語で説明し、「最初のコードに戻す」と「R を再起動」で必ず元に戻せる → タスク6</li>
+  <li><strong>保存した図で localStorage があふれる</strong>：図の保存に失敗しても、進捗は失わず、「図を保存できませんでした。古い図を消してください」と出す → タスク7</li>
+  <li><strong>持ち寄りファイルの取り違え</strong>（gt108 の進捗ファイルや壊れた JSON を読み込む）：読み込みを断り、日本語で理由を出す。今の内容は変えない → タスク24</li>
+  <li><strong>スマートフォンで R のステップを開く</strong>：コード欄の代わりに「このステップは PC で開いてください」と出し、確認の4択は答えられる。操作の部品は横にスクロールできる → タスク7</li>
+</ol>
+
+<h2>ファイルの構成</h2>
+<pre>ids108/
+├── CLAUDE.md, DESIGN.md, README.md, LICENSE, LICENSE-CONTENT
+├── package.json, vite.config.ts, tsconfig.json, index.html, playwright.config.ts
+├── .github/workflows/ci.yml           ビルド→Pages（R テストと E2E は手動実行。da108 と同じ）
+├── content/
+│   ├── weeks.json                     14回の目次（回・配属先・課題・分析カード・各ステップの題名）
+│   └── steps/NNN.json                 ステップ本体（108個）
+├── schema/step.schema.json
+├── scripts/
+│   ├── validate-content.mjs, content-rules.mjs   gt108 から写して作り替える
+│   └── vendor-webr.mjs                webR 本体とパッケージを public/webr*/ に置く
+├── data-raw/                          合成データの生成（R）と公開データの取得
+│   ├── params.R                       仮定の値（根拠は docs の「データの根拠」）
+│   ├── make_*.R, fetch_*.R
+│   └── truth.json                     仕込んだ効果の値（教員用。サイトには出さない）
+├── public/data/*.csv                  学生が使うデータ
+├── r/ids108check.R                    判定用の R（da108check を1ファイルに絞って移す）
+├── src/
+│   ├── content/  types.ts, loader.ts
+│   ├── store/    progress.ts, figures.ts, share.ts
+│   ├── explore/  pipeline.ts, csv.ts, toR.ts        画面の操作の計算と R のコード
+│   ├── runtime/  webr.ts, grader.ts, errors.ts       da108 から移す
+│   ├── components/  Explore.tsx, DataTable.tsx, PipelineEditor.tsx, Chart.tsx, RPeek.tsx,
+│   │                RStep.tsx, CodeEditor.tsx, OutputPane.tsx, RuntimeStatus.tsx,
+│   │                Predict.tsx, CheckQuiz.tsx, Markdown.tsx, WeekMap.tsx, FictionNote.tsx
+│   └── pages/    Toc.tsx, Step.tsx, Progress.tsx, Cards.tsx, Proposal.tsx
+└── tests/
+    ├── unit/   *.test.ts
+    ├── r/      test_synth.R, run_solutions.R, pipeline_parity.R
+    └── e2e/    *.spec.ts</pre>
+
+<h2>主な型（タスク2で <code>src/content/types.ts</code> に定める）</h2>
+<pre>export type Option = { text: string; correct?: boolean; why: string };
+
+/** 予想。number は数値で、choice は選択肢で答える。答え合わせは「結果」の段で行う */
+export type Predict =
+  | { id: string; type: 'number'; prompt: string; unit?: string; min: number; max: number }
+  | { id: string; type: 'choice'; prompt: string; options: string[] };
+
+/** 画面の操作（第1〜7回）。locked の段は学生が変えられない。answerFrom は結果の段で予想と比べる値の場所 */
+export type ExploreWork = {
+  type: 'explore';
+  data: string;                 // public/data のファイル名
+  pipeline: Pipeline;           // 最初に表示する状態
+  editable: PipelineStage[];    // 学生が変えられる段
+  goal?: Pipeline;              // この状態にすれば「できた」とする（省くと操作は自由）
+  answerFrom?: { row: number; col: string };
+  saveFigure?: boolean;
+};
+
+/** R のステップ（第8回から）。quiz があれば、そこで1か所の書き換えか選択を求める */
+export type RWork = {
+  type: 'r';
+  data: string[];
+  setup?: string;               // 学生に見せずに先に実行するコード
+  code: string;                 // 学生が実行するコード（最初の状態）
+  quiz?: RQuizChoice | RQuizEdit;
+  answerFrom?: string;          // 予想と比べる値を返す R の式
+  saveFigure?: boolean;
+};
+export type RQuizChoice = { kind: 'choice'; question: string; options: Option[] };
+export type RQuizEdit = { kind: 'edit'; question: string; solution: string; check: string; hints: string[] };
+
+export type Step = {
+  id: string; week: number; title: string;
+  request: { from: string; text: string };      // 依頼。from は「店舗運営部の課長」など
+  predict: Predict[];
+  work: ExploreWork | RWork | { type: 'none' };
+  result: string;                                // {{answer}} を結果の値で置き換える
+  reveal: string;
+  name: { term: string; en: string; definition: string; job: string } | null;   // job = 現場でどの職種がどう使うか
+  check: { question: string; options: Option[] }[];
+  card: string | null;                           // 各回の最後のステップだけ
+};
+
+export type CatalogStep = { id: string; title: string };
+export type Week = { id: number; dept: string; partner?: string; issue: string; mode: 'explore' | 'r'; card: string; steps: CatalogStep[] };
+export type Catalog = { weeks: Week[] };</pre>
+
+<h2>パイプラインの型（タスク4で <code>src/explore/pipeline.ts</code> に定める）</h2>
+<pre>export type Cell = string | number | null;
+export type Row = Record&lt;string, Cell&gt;;
+export type Filter = { col: string; op: '==' | '!=' | '&gt;' | '&gt;=' | '&lt;' | '&lt;=' | 'in'; value: Cell | Cell[] };
+export type Agg = { col: string; fn: 'sum' | 'mean' | 'median' | 'count' | 'max' | 'min'; as: string };
+export type Pipeline = {
+  filter?: Filter[];
+  mutate?: { as: string; expr: string }[];     // 例 "sales / customers"。四則演算と列名だけ
+  group?: string[];
+  summarize?: Agg[];
+  arrange?: { col: string; desc?: boolean }[];
+  head?: number;
+  chart?: { kind: 'bar' | 'line' | 'scatter' | 'hist'; x: string; y?: string; color?: string };
+};
+export type PipelineStage = 'filter' | 'mutate' | 'group' | 'summarize' | 'arrange' | 'head' | 'chart';
+
+export function runPipeline(rows: Row[], p: Pipeline): Row[];
+export function samePipeline(a: Pipeline, b: Pipeline): boolean;    // goal の判定。順序の違う filter は同じとみなす
+// src/explore/toR.ts
+export function pipelineToR(p: Pipeline, data: string, varName?: string): string;  // dplyr と ggplot2 のコード
+// src/explore/csv.ts
+export function parseCsv(text: string): Row[];   // 数値に見える列は number に。空は null</pre>
+
+<h2>タスク</h2>
+
+<h2>第1段階：データと土台</h2>
+
+<h3>タスク1：gt108 から土台を写す</h3>
+<p><strong>ファイル</strong>：作る <code>package.json</code>・<code>vite.config.ts</code>・<code>tsconfig.json</code>・<code>index.html</code>・<code>src/main.tsx</code>・<code>src/App.tsx</code>・<code>src/styles.css</code>・<code>DESIGN.md</code>・<code>src/store/progress.ts</code>・<code>src/components/Markdown.tsx</code>・<code>src/components/CheckQuiz.tsx</code>・<code>src/components/WeekMap.tsx</code>・<code>.gitignore</code>・<code>LICENSE</code>（MIT）・<code>LICENSE-CONTENT</code>（CC BY 4.0）／テスト <code>tests/unit/store.test.ts</code></p>
+<p><strong>受け渡し</strong>：作るもの <code>STORAGE_KEY = 'ids108.v1'</code>、gt108 と同じ <code>getProgress()</code>・<code>exportJson()</code>・<code>importJson()</code>・<code>normalize()</code>・<code>_resetForTest()</code></p>
+<ul class="steps">
+  <li><code>git init</code>。gt108 から上のファイルを写し、名前・キー・base（<code>/ids108/</code>）・題名（「データ分析入門 108ステップ」）を ids108 に替える。ゲーム用の部品（<code>src/game/</code>、PayoffTable など）は写さない</li>
+  <li><code>tests/unit/store.test.ts</code> を gt108 から写し、キーが <code>ids108.v1</code> であることの検査を足す</li>
+  <li><code>npm install</code> → <code>npm test</code> が通る</li>
+  <li><code>npm run build</code> が通り、<code>dist/index.html</code> が <code>/ids108/assets/</code> を読む</li>
+  <li>コミット「gt108 をもとに ids108 の土台を作る」</li>
+</ul>
+
+<h3>タスク2：教材の型・スキーマ・検証</h3>
+<p><strong>ファイル</strong>：作る <code>src/content/types.ts</code>（上の「主な型」）・<code>src/content/loader.ts</code>（gt108 のものを、部をなくして週だけにする）・<code>schema/step.schema.json</code>・<code>scripts/content-rules.mjs</code>・<code>scripts/validate-content.mjs</code>・<code>content/weeks.json</code>（14回の dept・partner・issue・mode を設計書6章の表のとおりに。steps は第1回と第8回の2つずつだけ）／テスト <code>tests/unit/content.test.ts</code></p>
+<p><strong>受け渡し</strong>：作るもの <code>contentProblems(steps, catalog): string[]</code>、<code>loadStep(id)</code>、<code>weeks</code>、<code>availableIds</code></p>
+<ul class="steps">
+  <li>失敗するテストを書く：<code>contentProblems</code> が次を指摘する。①weeks.json にない番号、②題名の食い違い、③確認問題の正解が1つでない、④カードが各回の最後以外にある・最後のカードが weeks.json と違う、⑤<code>name.term</code> が命名より前の段（title・request・predict・work・result・reveal）に出る、⑥第1〜7回に <code>type:'r'</code>、第8〜14回に <code>type:'explore'</code> がある、⑦<code>result</code> に <code>{{answer}}</code> があるのに <code>answerFrom</code> がない</li>
+  <li>あわせて、全教材を読む検査を書く：全ステップがスキーマに合う、<code>contentProblems</code> が空、各回のステップ数が8（第14回は4）。教材がそろうまでは、その回にある分だけを数える</li>
+  <li>テストが失敗することを確かめる → 実装する → <code>npm test</code> が通る</li>
+  <li><code>npm run validate</code> を <code>build</code> の前に走らせる（gt108 と同じ）</li>
+  <li>コミット「教材の型と検証」</li>
+</ul>
+
+<h3>タスク3：Open24H の合成データ（店舗と売上）</h3>
+<p><strong>ファイル</strong>：作る <code>data-raw/params.R</code>・<code>data-raw/make_stores.R</code>・<code>data-raw/make_sales.R</code>・<code>data-raw/make_all.R</code>・<code>data-raw/truth.json</code>・<code>docs/20261218ids108データの根拠.html</code>／<code>public/data/stores.csv</code>・<code>daily_sales.csv</code>・<code>items_daily.csv</code>・<code>weather.csv</code>・<code>holidays.csv</code>／テスト <code>tests/r/test_synth.R</code></p>
+<p><strong>受け渡し</strong>：作るもの CSV の列（下）と <code>truth.json</code> の項目名。後のタスクの教材は、これらの列名を使う</p>
+<table>
+  <tr><th>ファイル</th><th>列</th><th>使う回</th></tr>
+  <tr><td>stores.csv</td><td>store_id, store_name, city, area_type（駅前・住宅地・オフィス・郊外）, open_date, floor_m2</td><td>全回</td></tr>
+  <tr><td>daily_sales.csv</td><td>date, store_id, category（8つ）, customers, sales_yen, promo（0/1）</td><td>1・3・4・11・12</td></tr>
+  <tr><td>items_daily.csv</td><td>date, store_id, item（ホットコーヒーなど10品）, qty</td><td>1・2</td></tr>
+  <tr><td>weather.csv</td><td>DA101 の <code>weather_tokyo.csv</code> を写す（気象庁、出典を記す）</td><td>2・3</td></tr>
+</table>
+<ul class="steps">
+  <li>DA101 の <code>make_store_daily.R</code> の仮定を <code>params.R</code> に写し、20店に広げる。乱数の種は <code>20261218</code> に固定する。期間は 2024-01-01〜2025-12-31</li>
+  <li>仕込む効果を <code>truth.json</code> に書く。少なくとも <code>promo_lift</code>（第3回：値引きの本当の効果）、<code>promo_confound</code>（値引きの週がたまたま暑い週に重なるようにした分）、<code>competitor_drop</code>（第11回：競合の出店による本当の減少率）、<code>area_effect</code>（第12回：立地の種類ごとの客数の差）</li>
+  <li>失敗するテストを書く：<code>test_synth.R</code> が、①各 CSV の行数・列名、②単純な前後比較では値引きの効果が <code>promo_lift</code> より大きく出る（交絡が効いている）、③気温をそろえて比べると <code>promo_lift</code> の ±20% に入る、④競合の出店の前後で、出店した店と近くにない店を比べた差が <code>competitor_drop</code> の ±20% に入る、⑤各 CSV が 2MB 以下、を確かめる</li>
+  <li><code>Rscript data-raw/make_all.R</code> → <code>Rscript tests/r/test_synth.R</code> が通る</li>
+  <li><code>データの根拠.html</code> に、各仮定の値と出典（気象庁、日本フランチャイズチェーン協会「コンビニエンスストア統計調査月報」、総務省「家計調査」など、実際に開いたページの URL と取得日）を表で書く</li>
+  <li>コミット「Open24H の店舗と売上の合成データ」</li>
+</ul>
+
+<h3>タスク4：パイプラインの計算と R のコード</h3>
+<p><strong>ファイル</strong>：作る <code>src/explore/pipeline.ts</code>・<code>src/explore/toR.ts</code>・<code>src/explore/csv.ts</code>／テスト <code>tests/unit/pipeline.test.ts</code>・<code>tests/r/pipeline_parity.R</code>・<code>tests/unit/pipeline-parity.test.ts</code></p>
+<p><strong>受け渡し</strong>：作るもの 上の「パイプラインの型」の3つの関数</p>
+<ul class="steps">
+  <li>失敗するテストを書く：小さな表（6行）で、filter・mutate・group+summarize（6種の fn）・arrange・head の結果を確かめる。<code>median</code> は偶数個で中央2つの平均。<code>mean</code> は null を除く。filter の <code>in</code></li>
+  <li><code>pipelineToR</code> のテスト：<code>{group:['category'], summarize:[{col:'sales_yen',fn:'sum',as:'total'}], arrange:[{col:'total',desc:true}]}</code> が、<code>read.csv("data/daily_sales.csv")</code>・<code>group_by(category)</code>・<code>summarise(total = sum(sales_yen, na.rm = TRUE))</code>・<code>arrange(desc(total))</code> の行を含む。chart があれば <code>ggplot(</code> と <code>geom_col()</code>／<code>geom_line()</code>／<code>geom_point()</code>／<code>geom_histogram()</code> を含む</li>
+  <li>そろっているかのテスト：<code>pipeline-parity.test.ts</code> が、10通りのパイプラインを <code>tests/r/parity_cases.json</code> に書き出し、<code>Rscript tests/r/pipeline_parity.R</code> を呼ぶ。R で実行した結果と JS の結果が、数値で 1e-9 まで一致する。Rscript がないときはこのテストを飛ばす</li>
+  <li>実装する → <code>npm test</code> が通る</li>
+  <li>コミット「パイプラインの計算と R のコード」</li>
+</ul>
+
+<h3>タスク5：画面の操作の部品</h3>
+<p><strong>ファイル</strong>：作る <code>src/components/Explore.tsx</code>・<code>DataTable.tsx</code>・<code>PipelineEditor.tsx</code>・<code>Chart.tsx</code>・<code>RPeek.tsx</code>／テスト <code>tests/unit/chart.test.ts</code>・<code>tests/e2e/explore.spec.ts</code></p>
+<p><strong>受け渡し</strong>：使うもの タスク4の関数。作るもの <code>&lt;Explore work={ExploreWork} onDone={(answer: Cell) =&gt; void} onFigure={(svg: string) =&gt; void} /&gt;</code></p>
+<ul class="steps">
+  <li><code>Chart</code> は SVG を自前で描く（ライブラリを足さない）。軸の目盛りを決める <code>niceTicks(min, max, n): number[]</code> を <code>Chart.tsx</code> から出し、単体テストを書く（例 0〜97 で 5本 → 0,20,40,60,80,100）</li>
+  <li><code>PipelineEditor</code> は <code>editable</code> の段だけを操作できる。列は CSV の見出しから選ぶ。<code>goal</code> と一致したら <code>onDone</code> を呼ぶ</li>
+  <li><code>DataTable</code> は最初の50行だけ出し、「全 N 行」と書く。狭い幅では横にスクロールする</li>
+  <li><code>RPeek</code> は「R ではこう書く（のぞく）」の閉じた欄で、<code>pipelineToR</code> の結果を出す</li>
+  <li>E2E：第1回の見本ステップで、並べ替えの段を変えると表の1行目が変わり、<code>goal</code> に一致すると「できました」が出る。幅 390px で表が横にスクロールでき、ページ全体ははみ出さない</li>
+  <li><code>npm test</code> と <code>npx playwright test explore</code> が通る</li>
+  <li>コミット「画面の操作の部品」</li>
+</ul>
+
+<h3>タスク6：webR の移植と同梱、R のクイズの判定</h3>
+<p><strong>ファイル</strong>：作る <code>src/runtime/webr.ts</code>・<code>grader.ts</code>・<code>errors.ts</code>（da108 から写す）・<code>r/ids108check.R</code>・<code>scripts/vendor-webr.mjs</code>・<code>src/components/RStep.tsx</code>・<code>CodeEditor.tsx</code>・<code>OutputPane.tsx</code>・<code>RuntimeStatus.tsx</code>／テスト <code>tests/unit/errors.test.ts</code>・<code>tests/e2e/r-step.spec.ts</code></p>
+<p><strong>受け渡し</strong>：作るもの</p>
+<pre>// grader.ts（da108 の Exercise 単位を、RWork 単位に作り替える）
+export function prepareR(work: RWork, onProgress?: (msg: string) =&gt; void): Promise&lt;void&gt;;
+export function runCode(work: RWork, code: string): Promise&lt;Attempt&gt;;           // 判定しない
+export function checkEdit(work: RWork, code: string): Promise&lt;Attempt&gt;;         // quiz.kind === 'edit'
+export function evalAnswer(work: RWork): Promise&lt;number | string | null&gt;;      // answerFrom の値
+// RStep.tsx
+&lt;RStep work={RWork} onDone={(answer) =&gt; void} onFigure={(png: string) =&gt; void} /&gt;</pre>
+<ul class="steps">
+  <li><code>vendor-webr.mjs</code>：<code>node_modules/webr/dist</code> を <code>public/webr/</code> に写す。<code>content/packages.json</code>（<code>["dplyr","ggplot2"]</code>）と、その依存パッケージを repo.r-wasm.org から取り、<code>public/webr-repo/</code> に、webR の <code>installPackages</code> が読める配置（PACKAGES の索引つき）で置く。どちらも <code>.gitignore</code> に入れ、<code>npm run build</code> の前に走らせる。合計の容量を表示する</li>
+  <li><code>webr.ts</code>：<code>new WebR({ baseUrl: BASE + 'webr/', repoUrl: location.origin + BASE + 'webr-repo/', ... })</code> とし、<code>installPackages</code> も同じ repo を使う。判定用の R は <code>r/ids108check.R</code>（da108check の <code>session.R</code> と <code>expect.R</code> を1ファイルにし、名前を ids108 に替える。回帰の判定は除く）</li>
+  <li><code>errors.ts</code> と <code>tests/unit/errors.test.ts</code> は da108 から写し、テストが通る</li>
+  <li><code>RStep</code>：コード欄、「実行」「最初のコードに戻す」「R を再起動」のボタン、出力（文字と図）。クイズが edit なら「答え合わせ」ボタンとヒントを1段ずつ出す。choice なら 4択を出す</li>
+  <li>E2E（失敗するテストを先に書く）：①<code>*.r-wasm.org</code> への通信を Playwright の <code>page.route</code> で止めても、第8回の見本ステップで「実行」すると表と図が出る、②edit のクイズで正しく書き換えると「正解」、別の列にすると不正解のメッセージ、③<code>summarise(</code> の閉じ括弧を消して実行すると日本語のエラー説明が出て、「最初のコードに戻す」で元に戻る、④<code>while (TRUE) {}</code> を実行して固まっても、「R を再起動」で次の実行ができる</li>
+  <li>実装する → <code>npm run test:e2e -- r-step</code> が通る</li>
+  <li>コミット「webR を同梱し、R のステップとクイズの判定を作る」</li>
+</ul>
+
+<h3>タスク7：ステップ画面と保存</h3>
+<p><strong>ファイル</strong>：作る <code>src/pages/Step.tsx</code>・<code>src/components/Predict.tsx</code>・<code>FictionNote.tsx</code>・<code>src/store/figures.ts</code>／変える <code>src/pages/Toc.tsx</code>・<code>Cards.tsx</code>・<code>Progress.tsx</code>／テスト <code>tests/unit/figures.test.ts</code>・<code>tests/e2e/step.spec.ts</code></p>
+<p><strong>受け渡し</strong>：作るもの</p>
+<pre>// figures.ts（キー ids108.figures.v1。進捗とは別のキーにし、あふれても進捗を守る）
+export type Figure = { id: string; stepId: string; title: string; kind: 'svg' | 'png'; data: string; savedAt: string };
+export function saveFigure(f: Omit&lt;Figure, 'id' | 'savedAt'&gt;): { ok: true } | { ok: false; reason: 'quota' };
+export function listFigures(): Figure[];
+export function deleteFigure(id: string): void;</pre>
+<ul class="steps">
+  <li><code>Step.tsx</code> は6段を順に出す。予想に答えると操作・実行が開き、<code>onDone</code> の後に結果（予想と答えの並び）・種明かし・命名・確認が開く。確認に全問正解でステップ完了</li>
+  <li>R のステップを開いた時点で <code>prepareR</code> を裏で始める。R が起動に失敗しても、依頼・予想・確認は使える。確認に正解すれば完了にできる（R の欄には「もう一度試す」）</li>
+  <li>幅 700px 未満では、R のステップのコード欄の代わりに「このステップは PC で開いてください」と出す</li>
+  <li>全ステップの依頼の下に <code>FictionNote</code>（全体の決まりの文のとおり）を出す</li>
+  <li>失敗するテストを書く：<code>figures.test.ts</code> で、<code>setItem</code> が QuotaExceededError を投げる localStorage の代わりを使い、<code>saveFigure</code> が <code>{ok:false, reason:'quota'}</code> を返し、進捗のキーの中身が変わらない</li>
+  <li><code>Cards.tsx</code>：各回の分析カードと、保存した図の一覧（消すボタンつき）</li>
+  <li>E2E：第1回の見本ステップを最後まで進めて完了になり、目次に完了の印が出る。R の起動を失敗させても（<code>webr/</code> への通信を止める）確認に答えて完了できる。幅 390px で R のステップを開くと PC で開く案内が出る</li>
+  <li><code>npm test</code> と <code>npm run test:e2e</code> が通る</li>
+  <li>コミット「ステップ画面と図の保存」</li>
+</ul>
+
+<h3>タスク8：見本の4ステップと公開の準備</h3>
+<p><strong>ファイル</strong>：作る <code>content/steps/001.json</code>・<code>002.json</code>・<code>057.json</code>・<code>058.json</code>・<code>tests/unit/steps-numbers-w01.test.ts</code>・<code>tests/unit/steps-numbers-w08.test.ts</code>・<code>tests/r/run_solutions.R</code>・<code>.github/workflows/ci.yml</code>・<code>README.md</code>・<code>CLAUDE.md</code></p>
+<ul class="steps">
+  <li>第1回の001・002（昨日いちばん売れたのは何か）と、第8回の057・058（画面でやったことを R で）を書く。057 は第1回と同じパイプラインを <code>pipelineToR</code> で作った R のコードで、同じ結果が出ることを見せる</li>
+  <li>本文の数値の検算：<code>steps-numbers-w01.test.ts</code> は CSV を読み、<code>runPipeline</code> で本文の値を計算して一致を確かめる。<code>run_solutions.R</code> は R のステップの <code>code</code> と <code>quiz.solution</code> を実行し、<code>check</code> が通ることを確かめる</li>
+  <li><code>ci.yml</code>：da108 と同じ形（push でビルド→Pages。R テストと E2E は「Run workflow」の full で手動実行）。ビルドの中で <code>vendor-webr.mjs</code> を走らせる</li>
+  <li><code>CLAUDE.md</code>：設計書と計画の場所、教材の場所、数値の検算、架空の表示、DESIGN.md、個人情報を保存しないこと</li>
+  <li><code>npm test</code>・<code>npm run build</code>・<code>Rscript tests/r/run_solutions.R</code>・<code>npm run test:e2e</code> が通る。PC 幅と 390px 幅で4ステップを通しで確かめる</li>
+  <li>コミット「見本の4ステップと公開の準備」</li>
+  <li><strong>区切り</strong>：先生に、ローカルの画面で4ステップを見てもらう。GitHub のリポジトリ作成と push は、先生の指示を待つ</li>
+</ul>
+
+<h2>第2段階：前半（第1〜7回）</h2>
+
+<h3>タスク9：残りの合成データ</h3>
+<p><strong>ファイル</strong>：作る <code>data-raw/make_receipts.R</code>・<code>make_survey.R</code>・<code>make_shifts.R</code>・<code>make_delivery.R</code>・<code>make_ads.R</code>・<code>make_competitor.R</code>・<code>fetch_minwage.R</code>・<code>fetch_population.R</code>／<code>public/data/receipts.csv</code>（第6回の併売）・<code>survey.csv</code>（第5回。表記ゆれと自由記述を含む）・<code>shifts.csv</code>（第7回。スタッフは S001 のような番号だけ）・<code>min_wage.csv</code>（厚生労働省、実データ）・<code>deliveries.csv</code>（第9回）・<code>ad_test.csv</code>（第10回。A/B の割り当て）・<code>competitors.csv</code>（第11回）・<code>population.csv</code>（第12回。総務省、実データ）／変える <code>truth.json</code>・<code>test_synth.R</code>・<code>データの根拠.html</code></p>
+<ul class="steps">
+  <li>仕込む効果を <code>truth.json</code> に足す：<code>basket_pairs</code>（併売の強い組）、<code>ad_lift</code>（広告の本当の効果）、<code>delay_cause</code>（遅れが集中する時間帯と配送会社）</li>
+  <li>失敗するテストを <code>test_synth.R</code> に足す：A/B の差が <code>ad_lift</code> の ±20%、併売の上位の組が <code>basket_pairs</code> と一致、各 CSV が 2MB 以下</li>
+  <li>公開データは、出典のページから取得するスクリプトにし、取得日を CSV と <code>データの根拠.html</code> に書く</li>
+  <li><code>make_all.R</code> → <code>test_synth.R</code> が通る</li>
+  <li>コミット「残りの合成データと公開データ」</li>
+</ul>
+
+<h3>タスク10：全108ステップの題名と問いの一覧</h3>
+<ul class="steps">
+  <li><code>content/weeks.json</code> に、14回すべての8ステップ（第14回は4）の題名と、各回の分析カードの一文を書く。あわせて <code>docs/YYYYMMDDids108ステップ一覧.html</code> に「回・番号・題名・依頼する人・問い・使うデータ・手法の名前」の表を作る</li>
+  <li><code>npm run validate</code> が通る（ステップ本体がない番号は「準備中」）</li>
+  <li>コミット「108ステップの題名と問い」</li>
+  <li><strong>区切り</strong>：先生に一覧を見てもらい、直してから次へ進む</li>
+</ul>
+
+<h3>タスク11〜17：第1〜7回の教材（1回1タスク）</h3>
+<p>各タスクで、その回の8ステップの JSON と <code>tests/unit/steps-numbers-wNN.test.ts</code> を作る。手順はどの回も同じ。</p>
+<ul class="steps">
+  <li>8ステップの JSON を書く。work は <code>explore</code>。各ステップの依頼の <code>from</code> は、その回の配属先の人にする。他社が登場する回は、partner の架空の会社名を使う</li>
+  <li>本文の数値の検算テストを書く。値はすべて CSV から <code>runPipeline</code> で計算して比べる</li>
+  <li><code>npm test</code>（validate を含む）が通る</li>
+  <li>E2E：その回の8ステップを通しで完了できる（<code>tests/e2e/week-NN.spec.ts</code>。予想・操作・確認の正解を JSON から読んで進める共通の手順を、タスク11で <code>tests/e2e/walk.ts</code> に作り、以降の回で使う）</li>
+  <li>コミット「第N回の8ステップ」</li>
+</ul>
+<p>回ごとの見どころ：第2回は予想とのずれ（DA101 と同じく、気温で売れ方が変わる）。第3回は「単純な前後比較では効果を大きく見誤る」体験を必ず入れる（<code>promo_confound</code>）。第5回は表記ゆれを直さないと数が合わない体験。第7回は最低賃金の実データと人件費の計算。</p>
+
+<h2>第3段階：後半（第8〜14回）と提案1枚</h2>
+
+<h3>タスク18〜23：第8〜13回の教材（1回1タスク）</h3>
+<p>タスク11〜17と同じ手順で、work は <code>r</code>。次を足す。</p>
+<ul class="steps">
+  <li>各回に quiz を2つ以上（edit を1つ以上）入れる。edit の答えは1か所の書き換えで済むものにする</li>
+  <li><code>Rscript tests/r/run_solutions.R NN</code> で、その回の code と quiz.solution が通る</li>
+  <li>第10回は <code>ad_lift</code>、第11回は <code>competitor_drop</code> を、学生のコードの結果で取り出せることを検算する</li>
+  <li>第13回は、後ろの2ステップ（103・104）を省いても話がつながるように書く（設計書11.1）。各回の分析カードと保存した図を見直して、提案の材料を選ぶ流れにする</li>
+  <li>コミット「第N回の8ステップ」</li>
+</ul>
+
+<h3>タスク24：提案1枚の画面とグループの持ち寄り</h3>
+<p><strong>ファイル</strong>：作る <code>src/pages/Proposal.tsx</code>・<code>src/store/share.ts</code>・<code>src/print.css</code>／テスト <code>tests/unit/share.test.ts</code>・<code>tests/e2e/proposal.spec.ts</code></p>
+<p><strong>受け渡し</strong>：作るもの</p>
+<pre>// share.ts（持ち寄りファイル。進捗ファイルとは kind で見分ける）
+export type ShareFile = { kind: 'ids108-share'; version: 1; cards: { week: number; text: string }[]; figures: Figure[] };
+export function exportShare(cardWeeks: number[], figureIds: string[]): string;
+export function importShare(json: string): { ok: true; added: number } | { ok: false; message: string };
+// 提案（キー ids108.proposal.v1）
+export type Proposal = { group: string; roles: string; conclusion: string; figureId: string | null;
+                         numbers: string; actions: string; cautions: string };</pre>
+<ul class="steps">
+  <li>失敗するテストを書く：<code>importShare</code> が、①gt108・ids108 の進捗ファイル（<code>kind</code> がない）、②壊れた JSON、③<code>version</code> が 2、をいずれも <code>{ok:false}</code> で断り、日本語の理由を返す。どの場合も、既にある図とカードは変わらない。④同じ図を2回読み込んでも重複しない</li>
+  <li><code>Proposal.tsx</code>：欄は上から「結論 → 根拠の図1枚 → 数字 → 打ち手 → 注意点」。その上に、グループ名と役割の欄。氏名の欄は作らない（印刷した紙に手で書く）</li>
+  <li><code>print.css</code>：A4 縦1枚。はみ出すときは、画面に「A4 1枚に収まりません。文を短くしてください」と出す（印刷前に、各欄の高さの合計で判断する）</li>
+  <li>E2E：図を2つ保存 → 持ち寄りファイルを書き出し → 別のブラウザの状態で読み込む → 提案に図を選び、印刷の表示で1ページになる</li>
+  <li><code>npm test</code> と E2E が通る</li>
+  <li>コミット「提案1枚の画面と持ち寄り」</li>
+</ul>
+
+<h3>タスク25：第14回（105〜108）</h3>
+<ul class="steps">
+  <li>4ステップを書く：提案の見直し（根拠の図は問いに答えているか）、数字の言い方、想定される質問への備え、発表の段取り。work は <code>none</code> または、提案の画面へのリンク</li>
+  <li>最後のステップで、続きを学ぶ先として da108（<code>munetomoando.github.io/da108/</code>）を案内する</li>
+  <li><code>npm test</code> が通る</li>
+  <li>コミット「第14回の4ステップ」</li>
+</ul>
+
+<h3>タスク26：通しの確認</h3>
+<ul class="steps">
+  <li>新しい目で全108ステップを読み直し、①用語の先出し、②1ステップ10分に収まる分量か（依頼は5行以内、確認は2問以内）、③架空の会社名の不統一、④実在の企業名の混入、を直す</li>
+  <li><code>npm test</code>・<code>npm run build</code>・<code>Rscript tests/r/test_synth.R</code>・<code>Rscript tests/r/run_solutions.R</code>・<code>npm run test:e2e</code>（全14回の walk）が通る。PC 幅と 390px 幅で確かめる</li>
+  <li><code>dist/</code> の大きさを確かめる（GitHub Pages の上限は1ファイル100MB・サイト全体1GB）</li>
+  <li>コミット「通しの確認で見つかった点を直す」</li>
+  <li><strong>区切り</strong>：先生に報告する。リポジトリの作成・push・公開は指示を待つ</li>
+</ul>
+
+<h2>設計書との対応</h2>
+<table>
+  <tr><th>設計書</th><th>タスク</th></tr>
+  <tr><td>2章 対象・分量（8ステップ×13回＋4）</td><td>2（ステップ数の検査）、10、11〜25</td></tr>
+  <tr><td>3章 失敗とみなすこと</td><td>全体の決まり、26</td></tr>
+  <tr><td>4章 R の扱い・クイズ・前半の操作</td><td>4、5、6、8</td></tr>
+  <tr><td>6章 14回の構成</td><td>2（weeks.json）、10、11〜25</td></tr>
+  <tr><td>7章 ステップの型・分析カード</td><td>2、7</td></tr>
+  <tr><td>7.1 のぞく欄</td><td>5（RPeek）</td></tr>
+  <tr><td>7.2 R の読み込み</td><td>6、7</td></tr>
+  <tr><td>8章 データ</td><td>3、9</td></tr>
+  <tr><td>9章 作る順番</td><td>この計画の3段階</td></tr>
+  <tr><td>10章 画面・提案1枚・持ち寄り</td><td>7、24</td></tr>
+  <tr><td>11章 技術・同梱・公開</td><td>1、6、8</td></tr>
+  <tr><td>11.1 第14回の時間配分</td><td>23（第13回の後ろ2つ）、25</td></tr>
+</table>
+
+<h2>この計画で決めた作り手側の判断</h2>
+<ul>
+  <li>R のパッケージは dplyr と ggplot2 だけ。CSV は <code>read.csv()</code> で読む</li>
+  <li>前半の操作を「パイプライン」1つの型で表し、JS と R の結果がそろうことをテストで保証する</li>
+  <li>グラフは SVG を自前で描き、グラフのライブラリは足さない</li>
+  <li>図は進捗と別のキー（<code>ids108.figures.v1</code>）に保存する</li>
+  <li>R の欄を出さない画面の幅の境目を 700px にした</li>
+  <li>合成データの期間を 2024〜2025年、乱数の種を 20261218 にした</li>
+  <li><code>truth.json</code> はリポジトリに入れるが、サイトには出さない（公開リポジトリなので見ることはできる。答えは教材の中にもあるため、問題にしない）</li>
+</ul>
+</body>
+</html>
