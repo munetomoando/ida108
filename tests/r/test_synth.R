@@ -166,6 +166,181 @@ check("⑤ 各 CSV が 6MB 以下", {
   must(length(big) == 0, paste(paste(big, collapse = "・"), "が 6MB を超える"))
 })
 
+# ---- ⑥ タスク9：残りの合成データと公開データ ------------------------------------------
+new_cols <- list(
+  sales_weather.csv  = c("date", "weekday", "holiday", "category", "customers", "sales_yen", "promo",
+                         "temp_mean", "temp_max", "temp_min", "precip"),
+  items_weather.csv  = c("date", "weekday", "holiday", "item", "qty", "temp_mean", "temp_max", "temp_min", "precip"),
+  receipts.csv       = c("receipt_id", "date", "store_id", "hour", "age_group", "gender",
+                         "bento", "onigiri", "bread", "coffee", "tea", "soda", "beer", "otsumami",
+                         "karaage", "sweets", "ice", "dessert", "n_items", "total_yen"),
+  receipt_pairs.csv  = c("item_a", "item_b", "both", "n_a", "n_b", "receipts"),
+  survey.csv         = c("response_id", "date", "store_id", "age_group", "satisfaction", "favorite", "comment"),
+  survey_coded.csv   = c("response_id", "date", "store_id", "age_group", "satisfaction", "favorite", "comment",
+                         "favorite_std", "topic"),
+  shifts.csv         = c("date", "store_id", "staff_id", "shift", "start_time", "end_time", "hours",
+                         "night_hours", "hourly_wage_yen"),
+  shifts_minwage.csv = c("date", "store_id", "staff_id", "shift", "start_time", "end_time", "hours",
+                         "night_hours", "hourly_wage_yen", "prefecture", "min_wage_yen"),
+  min_wage.csv       = c("prefecture", "fiscal_year", "min_wage_yen", "effective_date", "retrieved"),
+  deliveries.csv     = c("date", "store_id", "slot", "carrier", "scheduled_time", "delay_min", "stockout_items"),
+  ad_test.csv        = c("member_id", "group", "age_group", "clicked", "visits", "sales_yen"),
+  competitors.csv    = c("competitor_id", "competitor_name", "branch_name", "near_store_id", "city",
+                         "open_date", "distance_m"),
+  population.csv     = c("code", "prefecture", "municipality", "city", "population", "households",
+                         "pop_change_2025", "as_of", "retrieved")
+)
+rd_new <- function(f) if (file.exists(dd(f))) rd(f) else NULL
+
+check("⑥ 新しい CSV がそろい、列名が決まりのとおり", {
+  for (f in names(new_cols)) {
+    must(file.exists(dd(f)), paste(f, "がない"))
+    got <- names(rd(f))
+    must(identical(got, new_cols[[f]]), paste(f, "の列が違う:", paste(got, collapse = ",")))
+  }
+})
+
+check("⑥ truth.json に basket_pairs・ad_lift・delay_cause がある", {
+  must(!is.null(truth), "truth.json がない")
+  for (k in c("basket_pairs", "ad_lift", "delay_cause")) must(!is.null(truth[[k]]), paste(k, "がない"))
+})
+
+check("⑥ 新しい CSV がそれぞれ 2MB 以下", {
+  for (f in names(new_cols)) {
+    s <- file.size(dd(f))
+    must(!is.na(s), paste(f, "がない"))
+    cat(sprintf("      %s: %.2f MB\n", f, s / 1024^2))
+    must(s <= 2 * 1024^2, paste(f, "が 2MB を超える"))
+  }
+})
+
+# 第2・3回：結合済みのファイルが元のファイルの合計と一致する
+check("⑥ sales_weather・items_weather が daily_sales・items_daily のチェーン合計と weather に一致", {
+  sw <- rd_new("sales_weather.csv"); iw <- rd_new("items_weather.csv")
+  must(!is.null(sw) && !is.null(iw), "ファイルがない")
+  must(nrow(sw) == n_days * 8 && nrow(iw) == n_days * 10, "行数が違う")
+  a <- ds |> group_by(date, category) |> summarise(s = sum(sales_yen), .groups = "drop") |>
+    inner_join(sw, by = c("date", "category"))
+  must(nrow(a) == nrow(sw) && all(a$s == a$sales_yen), "sales_yen の合計が合わない")
+  b <- it |> group_by(date, item) |> summarise(q = sum(qty), .groups = "drop") |> inner_join(iw, by = c("date", "item"))
+  must(nrow(b) == nrow(iw) && all(b$q == b$qty), "qty の合計が合わない")
+  ww <- sw |> distinct(date, temp_max) |> inner_join(w |> select(date, t2 = temp_max), by = "date")
+  must(all(ww$temp_max == ww$t2), "気温が weather.csv と違う")
+  must(all(sw$weekday %in% c("月", "火", "水", "木", "金", "土", "日")), "weekday は月〜日")
+})
+
+# 第6回：併売
+check("⑥ 併売の上位の組（リフト）が basket_pairs と一致し、回数だけの上位は人気商品の組になる", {
+  rc <- rd_new("receipts.csv"); rp <- rd_new("receipt_pairs.csv")
+  must(!is.null(rc) && !is.null(rp) && !is.null(truth$basket_pairs), "データか truth がない")
+  must(!any(duplicated(rc$receipt_id)), "receipt_id が重複")
+  must(all(rc$n_items >= 1), "商品のないレシートがある")
+  items <- new_cols$receipts.csv[7:18]
+  must(all(rowSums(rc[items]) == rc$n_items), "n_items が合わない")
+  bp <- truth$basket_pairs
+  key <- function(a, b) paste(pmin(a, b), pmax(a, b))
+  lift <- rp |> mutate(lift = both * receipts / (n_a * n_b)) |> arrange(desc(lift))
+  top <- head(lift, nrow(bp))
+  for (i in seq_len(nrow(top))) cat(sprintf("      リフト %d位: %s×%s %.2f（%d回）\n", i, top$item_a[i], top$item_b[i], top$lift[i], top$both[i]))
+  must(setequal(key(top$item_a, top$item_b), key(bp$item_a, bp$item_b)), "リフトの上位が basket_pairs と違う")
+  by_n <- rp |> arrange(desc(both)) |> head(1)
+  cat(sprintf("      回数の1位: %s×%s（%d回）\n", by_n$item_a, by_n$item_b, by_n$both))
+  must(!(key(by_n$item_a, by_n$item_b) %in% key(bp$item_a, bp$item_b)), "回数の1位が basket_pairs の組（落とし穴にならない）")
+  # receipt_pairs は receipts から数え直した値と一致する
+  jp <- c(bento = "弁当", onigiri = "おにぎり", bread = "パン", coffee = "コーヒー", tea = "お茶", soda = "炭酸飲料",
+          beer = "ビール", otsumami = "おつまみ", karaage = "からあげ", sweets = "菓子", ice = "アイス", dessert = "デザート")
+  a1 <- names(jp)[match(rp$item_a[1], jp)]; b1 <- names(jp)[match(rp$item_b[1], jp)]
+  must(rp$both[1] == sum(rc[[a1]] == 1 & rc[[b1]] == 1) && rp$receipts[1] == nrow(rc), "receipt_pairs が receipts と合わない")
+})
+
+# 第5回：アンケートの表記ゆれ
+check("⑥ アンケート：表記をそろえる前とあとで、いちばん多い好きな商品が変わる", {
+  sv <- rd_new("survey_coded.csv"); s0 <- rd_new("survey.csv")
+  must(!is.null(sv) && !is.null(s0) && !is.null(truth$survey), "データか truth がない")
+  must(identical(s0$favorite, sv$favorite) && nrow(s0) == nrow(sv), "survey と survey_coded がずれている")
+  must(all(sv$satisfaction %in% 1:5), "satisfaction は1〜5")
+  raw_top <- names(sort(table(sv$favorite), decreasing = TRUE))[1]
+  std_top <- names(sort(table(sv$favorite_std), decreasing = TRUE))[1]
+  cat(sprintf("      そろえる前の1位: %s／そろえたあとの1位: %s\n", raw_top, std_top))
+  must(raw_top == truth$survey$raw_top && std_top == truth$survey$favorite_top && raw_top != std_top, "1位が仕込みと違う")
+  must(length(unique(sv$favorite[sv$favorite_std == std_top])) >= 4, "1位の商品の表記ゆれが4通り未満")
+})
+
+# 第7回：シフト・最低賃金
+check("⑥ シフト：スタッフは番号だけで、時給は最低賃金（実データ）を下回らない", {
+  sh <- rd_new("shifts_minwage.csv"); s0 <- rd_new("shifts.csv"); mw <- rd_new("min_wage.csv")
+  must(!is.null(sh) && !is.null(s0) && !is.null(mw), "データがない")
+  must(all(grepl("^S[0-9]{3}$", s0$staff_id)), "staff_id は S001 の形")
+  must(nrow(sh) == nrow(s0), "shifts と shifts_minwage の行数が違う")
+  must(length(unique(mw$prefecture)) == 47 && !anyNA(mw$min_wage_yen) && all(!is.na(mw$retrieved)), "min_wage.csv は47都道府県で取得日つき")
+  # 結合をやり直して確かめる
+  pref <- sub("^(東京都|神奈川県|埼玉県|千葉県).*", "\\1", st$city)
+  chk <- s0 |> left_join(data.frame(store_id = st$store_id, prefecture = pref), by = "store_id") |>
+    rowwise() |>
+    mutate(mwv = { m <- mw[mw$prefecture == prefecture & mw$effective_date <= date, ]; m$min_wage_yen[which.max(m$effective_date)] }) |>
+    ungroup()
+  must(all(chk$mwv == sh$min_wage_yen), "shifts_minwage の最低賃金が min_wage.csv と合わない")
+  must(all(sh$hourly_wage_yen >= sh$min_wage_yen), paste("最低賃金を下回る行:", sum(sh$hourly_wage_yen < sh$min_wage_yen)))
+  must(any(sh$min_wage_yen != sh$min_wage_yen[1]), "期間の中で最低賃金が変わっていない")
+})
+
+# 第9回：配送の遅れ
+check("⑥ 配送の遅れが delay_cause の便と配送会社に集中し、会社だけで見ると別の見え方になる", {
+  dv <- rd_new("deliveries.csv"); dc <- truth$delay_cause
+  must(!is.null(dv) && !is.null(dc), "データか truth がない")
+  cell <- dv |> group_by(slot, carrier) |> summarise(m = mean(delay_min), n = n(), .groups = "drop") |> arrange(desc(m))
+  for (i in 1:3) cat(sprintf("      %s×%s: 平均 %.1f 分（%d 便）\n", cell$slot[i], cell$carrier[i], cell$m[i], cell$n[i]))
+  must(cell$slot[1] == dc$slot && cell$carrier[1] == dc$carrier, "いちばん遅れる組が delay_cause と違う")
+  must(cell$m[1] > 2 * cell$m[2], "遅れが1つの組に集中していない")
+  same_c <- cell |> filter(carrier == dc$carrier, slot != dc$slot)
+  oth <- cell |> filter(carrier != dc$carrier)
+  must(all(same_c$m < max(oth$m) * 1.5), "その会社のほかの便まで遅い（便との組み合わせが原因にならない）")
+  st_d <- dv |> mutate(late = delay_min >= 30) |> group_by(late) |> summarise(s = mean(stockout_items), .groups = "drop")
+  must(st_d$s[st_d$late] > 1.5 * st_d$s[!st_d$late], "遅れた便で欠品が増えていない")
+})
+
+# 第10回：A/B テスト
+check("⑥ A/B テストの差が ad_lift の ±20% に入り、クリックした人だけの比較は大きく見誤る", {
+  ab <- rd_new("ad_test.csv")
+  must(!is.null(ab) && !is.null(truth$ad_lift), "データか truth がない")
+  must(setequal(unique(ab$group), c("広告あり", "広告なし")), "group は広告あり・広告なし")
+  must(all(ab$clicked[ab$group == "広告なし"] == 0), "広告なしの群にクリックがある")
+  m <- tapply(ab$sales_yen, ab$group, mean)
+  est <- m[["広告あり"]] / m[["広告なし"]] - 1
+  show("A/B の差（売上の増加率）", est, truth$ad_lift)
+  must(abs(est - truth$ad_lift) <= 0.2 * truth$ad_lift, "±20% に入らない")
+  t1 <- ab |> filter(group == "広告あり")
+  naive <- mean(t1$sales_yen[t1$clicked == 1]) / mean(ab$sales_yen[ab$group == "広告なし"]) - 1
+  show("クリックした人と広告なしの比較", naive, truth$ad_lift)
+  must(naive > 3 * truth$ad_lift, "クリックした人の比較が大きく出ない（落とし穴にならない）")
+  bal <- prop.table(table(ab$group, ab$age_group), 1)
+  must(max(abs(bal[1, ] - bal[2, ])) < 0.02, "2つの群の年代の構成が揃っていない（無作為に分けていない）")
+})
+
+# 第11回：競合の出店
+check("⑥ competitors.csv が truth.json の競合の出店と一致する", {
+  cp <- rd_new("competitors.csv"); op <- truth$competitor$openings
+  must(!is.null(cp) && !is.null(op), "データか truth がない")
+  must(nrow(cp) == nrow(op), "行数が違う")
+  a <- paste(cp$near_store_id, as.character(cp$open_date)); b <- paste(op$store_id, op$open_date)
+  must(setequal(a, b), "店か出店日が truth.json と違う")
+  must(all(cp$competitor_name == truth$competitor$name), "競合の名前が違う")
+  must(all(cp$city == st$city[match(cp$near_store_id, st$store_id)]), "city が stores.csv と違う")
+})
+
+# 第12回：人口
+check("⑥ population.csv が1都3県の市区町村を覆い、全店の city を含む", {
+  pp <- rd_new("population.csv")
+  must(!is.null(pp), "データがない")
+  must(setequal(unique(pp$prefecture), c("東京都", "神奈川県", "埼玉県", "千葉県")), "都県が1都3県でない")
+  must(all(st$city %in% pp$city), paste("population にない city:", paste(setdiff(st$city, pp$city), collapse = ",")))
+  must(!any(duplicated(pp$city)) && !anyNA(pp$population) && all(pp$population > 0), "city の重複か人口の欠け")
+  must(!any(pp$city %in% c("神奈川県横浜市", "神奈川県川崎市", "神奈川県相模原市", "埼玉県さいたま市", "千葉県千葉市")),
+       "政令市の合計の行が区と二重に入っている")
+  must(all(!is.na(pp$retrieved)), "取得日がない")
+  must(sum(pp$population) > 3.6e7 && sum(pp$population) < 3.9e7, paste("1都3県の人口の合計が不自然:", sum(pp$population)))
+})
+
 ng <- sum(results != "ok")
 cat(sprintf("\n%d 件中 %d 件が通りました。\n", length(results), length(results) - ng))
 if (ng > 0) quit(status = 1)
