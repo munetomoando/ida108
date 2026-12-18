@@ -52,6 +52,24 @@ test('R が起動しなくても、確認に答えて完了できる（R の欄�
   await expect(page.getByText('値を表示できません')).toBeVisible();
   await answerCheck(page, 'group_by()');
   await expect(page.getByText('このステップは完了です。')).toBeVisible();
+
+  // 再訪（再読み込み）しても、結果・種明かし・確認がそのまま見える
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2, name: '結果' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '種明かしと命名' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '確認' })).toBeVisible();
+  await expect(page.getByText('このステップは完了です。')).toBeVisible();
+});
+
+test('R の起動が終わらない（失敗もしない）ときも、先へ進んで確認に答えられる', async ({ page }) => {
+  await page.route('**/webr/**', () => { /* 応答しない */ });
+  await page.goto('./#/dev/step/r');
+  await page.getByLabel('弁当', { exact: true }).check();
+  await page.getByRole('button', { name: '予想を決める' }).click();
+  await page.getByRole('button', { name: 'R を使わずに先へ進む' }).click();
+  await expect(page.getByText('値を表示できません')).toBeVisible();
+  await answerCheck(page, 'group_by()');
+  await expect(page.getByText('このステップは完了です。')).toBeVisible();
 });
 
 test('幅 390px で R のステップを開くと PC で開く案内が出て、確認の4択は答えられる', async ({ page }) => {

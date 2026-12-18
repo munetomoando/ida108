@@ -44,10 +44,11 @@ function useNarrow(): boolean {
   return n;
 }
 
-function useRuntimeFailed(): boolean {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => subscribeRuntime((s: RuntimeState) => setFailed(s.phase === 'failed')), []);
-  return failed;
+/** R がまだ使えない（起動中・失敗）あいだ true。遅いときも先へ進めるようにする */
+function useRuntimeNotReady(): boolean {
+  const [nr, setNr] = useState(true);
+  useEffect(() => subscribeRuntime((s: RuntimeState) => setNr(s.phase !== 'ready' && s.phase !== 'busy')), []);
+  return nr;
 }
 
 export const fmt = (a: unknown) => (typeof a === 'number' ? a.toLocaleString('ja-JP') : String(a));
@@ -75,7 +76,7 @@ function PredictList({ step, answers }: { step: StepT; answers: Record<string, u
 export function StepView({ id, step }: { id: string; step: StepT }) {
   const progress = useProgress();
   const narrow = useNarrow();
-  const failed = useRuntimeFailed();
+  const notReady = useRuntimeNotReady();
   const week = weekOf(id);
   const cat = catalogStep(id);
   const sp = progress.steps[id];
@@ -113,7 +114,7 @@ export function StepView({ id, step }: { id: string; step: StepT }) {
   const isR = step.work.type === 'r';
   const noWork = step.work.type === 'none';
   const stored = ANSWER_KEY in answers;
-  const workDone = predicted && (noWork || stored || local.done || (isR && narrow));
+  const workDone = predicted && (noWork || stored || local.done || Boolean(sp?.done) || (isR && narrow));
   const answer = stored ? answers[ANSWER_KEY] : local.answer;
 
   const prev = neighbor(id, -1);
@@ -159,9 +160,9 @@ export function StepView({ id, step }: { id: string; step: StepT }) {
             ) : (
               <>
                 <RStep work={step.work} onDone={onDone} onFigure={onFigure('png')} />
-                {failed && !workDone && (
+                {notReady && !workDone && (
                   <div className="note">
-                    <p>R を起動できなくても、先へ進めます。R の結果は表示されません。</p>
+                    <p>R の準備に時間がかかるときや起動できないときは、R を使わずに先へ進めます。その場合、R の結果は表示されません。</p>
                     <button type="button" className="btn" onClick={() => onDone(null)}>R を使わずに先へ進む</button>
                   </div>
                 )}

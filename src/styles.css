@@ -529,10 +529,10 @@ main { min-height: 70vh; }
 .step-stage { margin: 0 0 28px; }
 .step-stage-h { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 900; margin: 30px 0 10px; }
 .step-stage-1 > .prose, .step-stage-3 > div > .prose:first-child { max-width: 72ch; }
-.step-stage-1 .how-no { background: #2747d6; color: #fff; }
+.step-stage-1 .how-no { background: var(--accent); color: var(--accent-ink); }
 .step-stage-2 .how-no { background: var(--coral); color: #1d2140; }
 .step-stage-3 .how-no { background: var(--yellow); color: #1d2140; }
-.step-stage-4 .how-no { background: #2747d6; color: #fff; }
+.step-stage-4 .how-no { background: var(--accent); color: var(--accent-ink); }
 .step-stage-5 .how-no { background: var(--coral); color: #1d2140; }
 .step-stage-6 .how-no { background: var(--pass-fill); color: #1d2140; }
 .decide-prompt { font-size: 16px !important; line-height: 1.6; }
