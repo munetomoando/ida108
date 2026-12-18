@@ -139,6 +139,10 @@ describe('027 年代ごとの会計の数と割合', () => {
     }
     expect(s.reveal).toContain('10代を除く5つの年代はどれも17〜20%');
   });
+  it('四捨五入した6つの割合を足すと99%', () => {
+    expect(r.reduce((a, x) => a + Math.round((Number(x.n) / TOTAL) * 100), 0)).toBe(99);
+    expect(s.reveal).toContain('四捨五入した値を足すと99%');
+  });
 });
 
 describe('028 店と年代の組み合わせ', () => {
@@ -173,6 +177,9 @@ describe('028 店と年代の組み合わせ', () => {
     expect(n0(n)).toBe('5,560');
     expect(pct(n, storeN('S04'))).toBe('約90%');
     expect(s.reveal).toContain('20〜50代の会計が5,560回で、店の会計の約90%');
+  });
+  it('依頼に書いた4店の会計の数', () => {
+    expect(s.request.text).toContain(`S01 が${n0(storeN('S01'))}回、S04 が${n0(storeN('S04'))}回、S06 が${n0(storeN('S06'))}回、S16 が${n0(storeN('S16'))}回`);
   });
   it('依頼の「約17%」は 027 の結果', () => {
     expect(s.request.text).toContain(pct(count([eq('age_group', '60代以上')]), TOTAL));
@@ -330,7 +337,13 @@ describe('032 販促の時間帯と対象', () => {
   it('種明かし・確認で引いた 4店合わせた数字（12時台・約17%・約426円）', () => {
     const t = all(s);
     expect(t).toContain('12時台が最も多い、60代以上は約17%');
-    expect(t).toContain('「12時台」「約17%」「約426円」');
+    expect(t).toContain('「12時台」「約17%」は店ごとの違いを打ち消した数字');
+    // 「約426円」の問題は、店や年代の違いではなく、真ん中の会計の金額とのずれ（030）
+    const m = goal(load('030'))[0];
+    expect(Math.round(Number(m.avg_yen))).toBe(426);
+    expect(m.mid_yen).toBe(320);
+    expect(Math.round((Number(m.avg_yen) - Number(m.mid_yen)) / 100) * 100).toBe(100);
+    expect(t).toContain('「約426円」は少数の大きな会計に引き上げられ、真ん中の会計（320円）より約100円高い数字');
     expect(goal(load('025'))[0].hour).toBe(12);
     expect(pct(count([eq('age_group', '60代以上')]), TOTAL)).toBe('約17%');
   });
