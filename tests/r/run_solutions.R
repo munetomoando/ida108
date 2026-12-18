@@ -42,14 +42,19 @@ must_fail <- list(
   "067" = list(c("group_by(carrier)", 'group_by("slot")'), c("group_by(carrier)", "group_by(slot, carrier)")),
   "068" = list(c("group_by(carrier)", "group_by(slot)"), c("group_by(carrier)", "group_by(store_id, carrier)")),
   "071" = list(c("group_by(rain)", "group_by(slot, carrier)"), c("group_by(rain)", "group_by(rain, carrier)"), c("group_by(rain)", "group_by(rain, slot)")),
-  "072" = list(c('slot == "朝便"', 'slot == "昼"'), c('slot == "朝便"', 'slot != "朝便"'), c('slot == "朝便"', 'slot == "夜便"'))
+  "072" = list(c('slot == "朝便"', 'slot == "昼"'), c('slot == "朝便"', 'slot != "朝便"'), c('slot == "朝便"', 'slot == "夜便"')),
+  "077" = list(c("t.test(sales_yen ~ group", "t.test(clicked ~ group"), c("t.test(sales_yen ~ group", "t.test(visits ~ age_group"),
+               c("t.test(sales_yen ~ group", "t.test(visit ~ group")),
+  "079" = list(c("margin <- 0.3", "margin <- 40"), c("margin <- 0.3", "margin <- 0.04"), c("margin <- 0.3", "margin <- 0.34"))
 )
 must_pass <- list(
   "062" = list(c("geom_col()", "geom_col(aes(fill = shift))")),
   "066" = list(c("delay_min > 0", "delay_min > 29"), c("delay_min > 0", "30 <= delay_min")),
   "068" = list(c("group_by(carrier)", "group_by(carrier, slot)")),
   "071" = list(c("group_by(rain)", "group_by(rain, carrier, slot)")),
-  "072" = list(c('slot == "朝便"', "slot == '昼便'"), c('slot == "朝便"', '"昼便" == slot'))
+  "072" = list(c('slot == "朝便"', "slot == '昼便'"), c('slot == "朝便"', '"昼便" == slot')),
+  "077" = list(c("t.test(sales_yen ~ group", "t.test(visits~group")),
+  "079" = list(c("margin <- 0.3", "margin <- 0.40"), c("margin <- 0.3", "margin <- 4 / 10"))
 )
 
 failures <- character()
