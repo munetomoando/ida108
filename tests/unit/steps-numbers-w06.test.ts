@@ -157,7 +157,11 @@ describe('043 偶然でも重なる回数', () => {
     expect(s.request.text).toContain(`9,737回で、${pct(9737, 23536)}`);
     expect(Math.round((6397 / 23536) * (9737 / 23536) * 100)).toBe(11);
     expect(Math.round(0.27 * 0.41 * 100)).toBe(11);
-    expect(s.request.text).toContain('約27%×約41%で約11%');
+    expect(s.request.text).toContain('約27%×約41%になるはず');
+    expect(s.request.text).not.toContain('約11%');
+    const og2 = g.find((r) => r.item_a === 'おにぎり' && r.item_b === 'お茶')!;
+    expect(pct(Number(og2.chance), 23536)).toBe('約11%');
+    expect(s.result).toContain('全体の会計の約11%にあたります');
     const pc = g.find((r) => r.item_a === 'パン' && r.item_b === 'コーヒー')!;
     expect(Math.round(Number(pc.chance))).toBe(495);
     expect(s.result).toContain('chance が約495回なのに、実際は1,157回');
@@ -252,10 +256,13 @@ describe('046 回数の少ない組', () => {
     expect(s.reveal).toContain('約108回は重なる');
     expect(s.reveal).toContain('偶然より多いのは約19回');
   });
-  it('share が0.01以上の組に限っても、ratio が2を超えるのはビールとおつまみ、パンとコーヒーの2組', () => {
-    const big = byRatio.filter((r) => Number(r.share) >= 0.01 && Number(r.ratio) > 2).map((r) => `${r.item_a}${r.item_b}`);
-    expect(big).toEqual(['ビールおつまみ', 'パンコーヒー']);
-    expect(s.reveal).toContain('share が0.01（会計の1%）以上');
+  it('3位は ratio 約1.17で偶然に近い。上位2組は ratio が2を超え、share も3〜5位（約0.5〜1.0%）よりずっと大きい', () => {
+    expect(s.reveal).toContain(`ratio が${r2(g[2].ratio)}と偶然に近い`);
+    expect(Number(g[1].ratio)).toBeGreaterThan(2);
+    const rest = g.slice(2, 5).map((r) => (Number(r.share) * 100).toFixed(1));
+    expect([Math.min(...rest.map(Number)), Math.max(...rest.map(Number))]).toEqual([0.5, 1.0]);
+    expect(Math.min(Number(g[0].share), Number(g[1].share))).toBeGreaterThan(3 * Math.max(...g.slice(2, 5).map((r) => Number(r.share))));
+    expect(s.reveal).toContain('ビールとおつまみ（会計の約3.6%）とパンとコーヒー（約4.9%）は、ratio が2を超え、share も3〜5位の組（約0.5〜1.0%）よりずっと大きい');
   });
 });
 
@@ -279,6 +286,14 @@ describe('047 パンとコーヒーの時刻と店', () => {
     const m = count([...bc, ...morning]);
     expect(m).toBe(416);
     expect(s.reveal).toContain(`1,157回のうち、7〜9時台が416回（${pct(m, 1157)}）`);
+    const mAll = count(morning);
+    expect(mAll).toBe(4262);
+    expect(s.reveal).toContain(`4,262回と、1日の会計の${pct(mAll, 23536)}`);
+    const rm = (m / mAll) * 100, rd = (1157 / 23536) * 100;
+    expect(`約${rm.toFixed(1)}%`).toBe('約9.8%');
+    expect(`約${rd.toFixed(1)}%`).toBe('約4.9%');
+    expect(Math.round(rm / rd)).toBe(2);
+    expect(s.reveal).toContain('7〜9時台の会計の約9.8%でパンとコーヒーが一緒に買われていて、1日全体の約4.9%の約2倍');
     const rate = runPipeline(receipts, { filter: morning, mutate: [{ as: 'pc', expr: 'bread * coffee' }], group: ['store_id'], summarize: [{ col: 'pc', fn: 'mean', as: 'r' }] });
     const got = rate.map((r) => `約${Math.round(Number(r.r) * 100)}%`);
     expect(got).toEqual(['約9%', '約9%', '約11%', '約10%']);
@@ -306,7 +321,9 @@ describe('048 提案', () => {
     const bo = pair('ビール', 'おつまみ'), pc = pair('パン', 'コーヒー');
     expect(t).toContain(`ビールとおつまみ（ratio ${r2(bo.ratio)}、会計の約${(Number(bo.share) * 100).toFixed(1)}%）`);
     expect(t).toContain(`パンとコーヒー（ratio ${r2(pc.ratio)}、会計の約${(Number(pc.share) * 100).toFixed(1)}%）`);
-    expect(t).toContain('7〜9時台に集まっている（約36%）');
+    expect(t).toContain('7〜9時台の会計では約9.8%と、1日全体（約4.9%）の約2倍の割合');
+    expect(t).not.toContain('2品目を足してもらいやすい');
+    expect(t).toContain(`ビールを買った会計の${pct(837, 1851)}ではすでにおつまみも買われている`);
     expect(`約${Math.round((1 - Number(bo.rate_a)) * 100)}%`).toBe('約55%');
     expect(t).toContain('ビールを買った会計の約55%ではまだおつまみが買われていない');
     expect(rankOf(byRatio, 'ビール', 'おつまみ')).toBe(1);
