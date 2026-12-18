@@ -1,0 +1,39 @@
+import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
+import Toc from './pages/Toc';
+import Placeholder from './pages/Placeholder';
+import { doneCount, useProgress } from './store/progress';
+
+export const TOTAL_STEPS = 108;
+
+// GitHub Pages ではサーバー側の書き換えができないため、ハッシュ方式のルーティングを使う（#/step/011）
+export default function App() {
+  const p = useProgress();
+  return (
+    <HashRouter>
+      <a className="skip-link" href="#main">本文へ移動</a>
+      <header className="site-header no-print">
+        <NavLink to="/" className="brand">
+          <span className="brand-mark" aria-hidden="true">D</span>
+          <span>データ分析入門 108ステップ</span>
+        </NavLink>
+        <nav className="site-nav" aria-label="サイト">
+          <NavLink to="/" end>目次</NavLink>
+          <NavLink to="/progress">進捗 {doneCount(p)}/{TOTAL_STEPS}</NavLink>
+          <NavLink to="/cards">分析カード</NavLink>
+        </nav>
+      </header>
+      <main id="main">
+        <Routes>
+          <Route path="/" element={<Toc />} />
+          <Route path="/step/:id" element={<Placeholder title="ステップ" />} />
+          <Route path="/progress" element={<Placeholder title="進捗" />} />
+          <Route path="/cards" element={<Placeholder title="分析カード" />} />
+          <Route path="*" element={<Toc />} />
+        </Routes>
+      </main>
+      <footer className="site-footer no-print">
+        <p>著者：安藤至大（日本大学経済学部）・ 本文は CC BY 4.0、コードは MIT ライセンス</p>
+      </footer>
+    </HashRouter>
+  );
+}
