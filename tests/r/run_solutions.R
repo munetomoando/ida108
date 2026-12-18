@@ -48,7 +48,10 @@ must_fail <- list(
   "079" = list(c("margin <- 0.3", "margin <- 40"), c("margin <- 0.3", "margin <- 0.04"), c("margin <- 0.3", "margin <- 0.34")),
   "086" = list(c('"2025-04-01"', '"2025-05-01"'), c('"2025-04-01"', '"2025-06-02"'), c('"2025-04-01"', '"2024-06-01"')),
   "087" = list(c("drop <- 0.092", "drop <- 0.88"), c("drop <- 0.092", "drop <- 8.8"), c("drop <- 0.092", "drop <- -0.088"),
-               c("drop <- 0.092", "drop <- 0.08"))
+               c("drop <- 0.092", "drop <- 0.08")),
+  "090" = list(c("arrange(desc(sales))", "arrange(per_customer)"), c("arrange(desc(sales))", "arrange(desc(visitors))"),
+               c("arrange(desc(sales))", "arrange(sales)")),
+  "095" = list(c("w <- 100000", "w <- 1000"), c("w <- 100000", "w <- 1000000"), c("w <- 100000", "w <- 100"))
 )
 must_pass <- list(
   "062" = list(c("geom_col()", "geom_col(aes(fill = shift))")),
@@ -59,7 +62,9 @@ must_pass <- list(
   "077" = list(c("t.test(sales_yen ~ group", "t.test(visits~group")),
   "079" = list(c("margin <- 0.3", "margin <- 0.40"), c("margin <- 0.3", "margin <- 4 / 10")),
   "086" = list(c('"2025-04-01"', '"2025-6-1"'), c('"2025-04-01"', '"2025/06/01"')),
-  "087" = list(c("drop <- 0.092", "drop <- 0.0880"), c("drop <- 0.092", "drop <- 88 / 1000"))
+  "087" = list(c("drop <- 0.092", "drop <- 0.0880"), c("drop <- 0.092", "drop <- 88 / 1000")),
+  "090" = list(c("arrange(desc(sales))", "arrange(-per_customer)")),
+  "095" = list(c("w <- 100000", "w <- 1e4"), c("w <- 100000", "w <- 10^4"))
 )
 
 failures <- character()

@@ -1,0 +1,88 @@
+{
+  "id": "090",
+  "week": 12,
+  "title": "売上を客数と1人あたりの金額に分けて比べる",
+  "request": {
+    "from": "経営企画部の課長",
+    "text": "課長が言いました。「郊外の店は来店客数が少ないと聞いている。それなのに、1店1日の売上は住宅地と同じくらいだった。売上を、来た人の数と、1人が使った金額に分けて比べてほしい。」\n\n来店客数の表（visitors.csv）には、店（store_id）と日（date）ごとの来店客数（visitors）があります。下のコードは、1店1日の売上に、来店客数を店と日付でつなぎます。`by = c(\"store_id\", \"date\")` は、店の番号と日付の2つの列がどちらも同じ行どうしをつなぐ指定です。そのあと、立地の種類ごとに売上と来店客数の平均を出し、売上を来店客数で割って、1人あたりの金額（per_customer、単位は円）を求めます。「実行」を押してください。"
+  },
+  "predict": [
+    {
+      "id": "p1",
+      "type": "choice",
+      "prompt": "郊外の店は来店客数が少ないのに、売上が住宅地と同じくらいなのは、なぜだと思いますか。",
+      "options": [
+        "1人あたりの金額が多いから",
+        "実は来店客数も住宅地と同じくらいだから",
+        "住宅地の店の売上が、思ったより少ないから"
+      ]
+    }
+  ],
+  "work": {
+    "type": "r",
+    "data": [
+      "daily_sales.csv",
+      "visitors.csv",
+      "stores.csv"
+    ],
+    "setup": "suppressPackageStartupMessages(library(dplyr))\noptions(dplyr.summarise.inform = FALSE)\noptions(scipen = 100)",
+    "code": "ds <- read.csv(\"data/daily_sales.csv\")\nv <- read.csv(\"data/visitors.csv\")\nstores <- read.csv(\"data/stores.csv\")\n\nds |>\n  group_by(store_id, date) |>\n  summarise(sales = sum(sales_yen)) |>\n  left_join(v, by = c(\"store_id\", \"date\")) |>\n  left_join(stores |> select(store_id, area_type), by = \"store_id\") |>\n  group_by(area_type) |>\n  summarise(sales = mean(sales), visitors = mean(visitors)) |>\n  mutate(per_customer = sales / visitors) |>\n  arrange(desc(sales))\n",
+    "quiz": {
+      "kind": "edit",
+      "question": "1人あたりの金額（per_customer）が多い順に並ぶように、最後の行を1か所書き換えて「実行」で確かめ、「答え合わせ」を押してください。",
+      "solution": "ds <- read.csv(\"data/daily_sales.csv\")\nv <- read.csv(\"data/visitors.csv\")\nstores <- read.csv(\"data/stores.csv\")\n\nds |>\n  group_by(store_id, date) |>\n  summarise(sales = sum(sales_yen)) |>\n  left_join(v, by = c(\"store_id\", \"date\")) |>\n  left_join(stores |> select(store_id, area_type), by = \"store_id\") |>\n  group_by(area_type) |>\n  summarise(sales = mean(sales), visitors = mean(visitors)) |>\n  mutate(per_customer = sales / visitors) |>\n  arrange(desc(per_customer))\n",
+      "check": "expect_df_equal(.value, .sol_value)",
+      "hints": [
+        "並べ替えを決めているのは、最後の `arrange(desc(sales))` の行です。",
+        "`desc()` の括弧の中の列を、`sales` から `per_customer` に変えます。"
+      ]
+    }
+  },
+  "result": "表は4行で、売上の大きい順に駅前・オフィス・郊外・住宅地です。来店客数（visitors）は、駅前が 1070.人、オフィスが 832.人、住宅地が 722.人、郊外が 654.人で、郊外がいちばん少ない。1人あたりの金額（per_customer）は、駅前が 491.円、オフィスが 488.円、住宅地が 502.円、郊外が 566.円でした。\n\nクイズで per_customer の多い順に並べ替えると、1行目は郊外（566.円）、次が住宅地（502.円）になります。",
+  "reveal": "売上は、来店客数と1人あたりの金額（ステップ29の客単価）のかけ算に分けられます。\n\n売上 ＝ 来店客数 × 1人あたりの金額\n\n郊外の店は、来店客数が住宅地より約9%少ない（654人と722人）一方で、1人あたりの金額が約13%多い（566円と502円）。そのため、かけ算した売上は住宅地と同じくらいになっていました。駅前の店の売上が大きいのは、1人あたりの金額（491円）がほかとほとんど変わらず、来店客数（1070人）が多いからです。\n\n同じくらいの売上でも、その中身は立地で違います。駅前は「来る人の多さ」、郊外は「1人が多く買うこと」で売上ができています。なぜ郊外の1人あたりの金額が多いのかは、このデータでは分かりません。店の一覧を見ると、郊外の4店は売場の広さ（floor_m2）が165〜185㎡で、ほかの店（80〜135㎡）より広いのですが、広さが理由かどうかは、ここでは確かめていません。",
+  "name": {
+    "term": "売上の分解",
+    "en": "sales decomposition",
+    "definition": "売上を「客数×客単価」のように、かけ算の部品に分けて、どの部品の違いで売上の差が生まれているかを見ること。客単価は、さらに「買上点数×1点あたりの値段」に分けられる。",
+    "job": "スーパーバイザーや経営企画の担当者が、店ごとの売上の差や前の年からの変化を、来る人を増やす手（集客）と1人の金額を上げる手（品ぞろえ・おすすめ）のどちらで打つべきか決めるときに使う。"
+  },
+  "check": [
+    {
+      "question": "駅前の店の売上が大きいのは、主にどちらのためですか。",
+      "options": [
+        {
+          "text": "来店客数が多いため",
+          "correct": true,
+          "why": "駅前の来店客数は1日約1070人で、ほかの立地より多い。1人あたりの金額（約491円）はほかとほとんど変わりません。"
+        },
+        {
+          "text": "1人あたりの金額が多いため",
+          "why": "駅前の1人あたりの金額は約491円で、郊外（約566円）や住宅地（約502円）より少ないくらいです。"
+        },
+        {
+          "text": "両方とも、ほかの立地よりずっと大きいため",
+          "why": "大きく違うのは来店客数だけです。"
+        }
+      ]
+    },
+    {
+      "question": "「郊外の店は1人あたりの金額が多いので、郊外に出せばいちばん売れる」と言えますか。",
+      "options": [
+        {
+          "text": "言えない。郊外は来店客数が少ないので、かけ算した売上は住宅地と同じくらいで、駅前より少ないから",
+          "correct": true,
+          "why": "売上は、来店客数と1人あたりの金額の両方で決まります。片方だけ大きくても、売上が大きいとは限りません。"
+        },
+        {
+          "text": "言える。1人あたりの金額がいちばん多いから",
+          "why": "郊外の来店客数は4つの立地でいちばん少なく、売上は駅前より約15万円少なくなっています。"
+        },
+        {
+          "text": "言える。売場が広いから",
+          "why": "売場の広さと売上の関係は、このステップでは確かめていません。"
+        }
+      ]
+    }
+  ],
+  "card": null
+}
