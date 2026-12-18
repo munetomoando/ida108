@@ -7,10 +7,10 @@
 //     画面では自分のカード（進捗から決まる）と分けて「持ち寄り」と示す
 // どちらかの保存に失敗したときは、両方とも読み込む前の内容に戻す
 import { weeks } from '../content/loader';
-import { FIGURES_KEY, listFigures, notifyFigures } from './figures';
+import { FIGURES_KEY, SHARED_KEY, listFigures, notifyFigures } from './figures';
 import type { Figure } from './figures';
 
-export const SHARED_KEY = 'ids108.shared.v1';
+export { SHARED_KEY };
 export const PROPOSAL_KEY = 'ids108.proposal.v1';
 
 export type ShareFile = { kind: 'ids108-share'; version: 1; cards: { week: number; text: string }[]; figures: Figure[] };
@@ -27,7 +27,7 @@ function readShared(): Shared {
     const x: unknown = raw ? JSON.parse(raw) : null;
     if (!isObj(x)) return { cards: [], figureIds: [] };
     return {
-      cards: Array.isArray(x.cards) ? x.cards.filter((c): c is Shared['cards'][number] => isObj(c) && Number.isInteger(c.week) && str(c.text)) : [],
+      cards: Array.isArray(x.cards) ? x.cards.filter((c): c is Shared['cards'][number] => validCard(c)) : [],
       figureIds: Array.isArray(x.figureIds) ? x.figureIds.filter(str) : [],
     };
   } catch {
@@ -66,6 +66,11 @@ export function exportShare(cardWeeks: number[], figureIds: string[]): string {
 const NOT_JSON = '読み込めませんでした。ファイルが壊れているか、持ち寄りファイル（JSON）ではありません。今の図とカードはそのままです。';
 const BAD_SHAPE = '読み込めませんでした。持ち寄りファイルの中身の形が正しくありません。今の図とカードはそのままです。';
 
+/** カードは第1〜14回のどれか */
+function validCard(c: unknown): c is { week: number; text: string } {
+  return isObj(c) && Number.isInteger(c.week) && (c.week as number) >= 1 && (c.week as number) <= 14 && str(c.text);
+}
+
 function validFigure(x: unknown): x is Figure {
   if (!isObj(x) || !str(x.id) || !x.id || !str(x.stepId) || !str(x.title) || !str(x.savedAt) || !str(x.data)) return false;
   // 図は <img> で表示する。SVG は文字列、PNG は data URL だけを受け付ける
@@ -75,7 +80,8 @@ function validFigure(x: unknown): x is Figure {
 }
 
 /** 持ち寄りファイルを読み込み、図とカードを足す。断るときは、今の図とカードを変えずに日本語の理由を返す */
-export function importShare(json: string): { ok: true; added: number } | { ok: false; message: string } {
+/** skipped：持ち寄りの図と識別子（id）が同じで中身が違う図があり、足さなかった枚数（0 のときは付けない） */
+export function importShare(json: string): { ok: true; added: number; skipped?: number } | { ok: false; message: string } {
   let x: unknown;
   try {
     x = JSON.parse(json);
@@ -86,20 +92,25 @@ export function importShare(json: string): { ok: true; added: number } | { ok: f
   if (x.kind === undefined && 'steps' in x)
     return { ok: false, message: 'これは進捗のファイルです。持ち寄りファイルを選んでください（進捗は「進捗」の画面で読み込みます）。今の図とカードはそのままです。' };
   if (x.kind !== 'ids108-share') return { ok: false, message: '持ち寄りファイルではありません。「持ち寄りファイルを書き出す」で作ったファイルを選んでください。今の図とカードはそのままです。' };
-  if (x.version !== 1) return { ok: false, message: `この持ち寄りファイルは版が違うため読み込めません（version: 1 が必要です）。今の図とカードはそのままです。` };
+  if (x.version !== 1) return { ok: false, message: 'この持ち寄りファイルは版が違うため読み込めません。版1のファイルが必要です。今の図とカードはそのままです。' };
   if (!Array.isArray(x.cards) || !Array.isArray(x.figures)) return { ok: false, message: BAD_SHAPE };
-  if (!x.cards.every((c) => isObj(c) && Number.isInteger(c.week) && str(c.text))) return { ok: false, message: BAD_SHAPE };
+  if (!x.cards.every(validCard)) return { ok: false, message: BAD_SHAPE };
   if (!x.figures.every(validFigure)) return { ok: false, message: BAD_SHAPE };
   const cards = x.cards as { week: number; text: string }[];
   const figures = x.figures as Figure[];
 
   const mine = listFigures();
   const shared = readShared();
-  const have = new Set(mine.map((f) => f.id));
+  const have = new Map(mine.map((f) => [f.id, f]));
   const newFigures: Figure[] = [];
+  let skipped = 0;
   for (const f of figures) {
-    if (have.has(f.id)) continue;
-    have.add(f.id);
+    const same = have.get(f.id);
+    if (same) {
+      if (same.data !== f.data || same.kind !== f.kind) skipped += 1;
+      continue;
+    }
+    have.set(f.id, f);
     newFigures.push({ id: f.id, stepId: f.stepId, title: f.title, kind: f.kind, data: f.data, savedAt: f.savedAt });
   }
   const cardKey = (c: { week: number; text: string }) => `${c.week}\n${c.text}`;
@@ -111,7 +122,8 @@ export function importShare(json: string): { ok: true; added: number } | { ok: f
     newCards.push({ week: c.week, text: c.text });
   }
   const added = newFigures.length + newCards.length;
-  if (added === 0) return { ok: true, added: 0 };
+  const done = (): { ok: true; added: number; skipped?: number } => (skipped ? { ok: true, added, skipped } : { ok: true, added });
+  if (added === 0) return done();
 
   const nextShared: Shared = {
     cards: [...shared.cards, ...newCards].sort((a, b) => a.week - b.week),
@@ -132,7 +144,7 @@ export function importShare(json: string): { ok: true; added: number } | { ok: f
   }
   if (newFigures.length) notifyFigures();
   listeners.forEach((l) => l());
-  return { ok: true, added };
+  return done();
 }
 
 /** 持ち寄りで読み込んだカードを消す（自分のカードと図はそのまま） */

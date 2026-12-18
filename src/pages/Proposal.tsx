@@ -84,8 +84,14 @@ export default function Proposal() {
     const sheet = sheetRef.current;
     window.addEventListener('beforeprint', measure);
     const ro = typeof ResizeObserver === 'undefined' || !sheet ? null : new ResizeObserver(() => measure());
-    if (ro && sheet) ro.observe(sheet);
-    return () => { window.removeEventListener('beforeprint', measure); ro?.disconnect(); };
+    if (ro && sheet) {
+      ro.observe(sheet);
+      sheet.querySelectorAll('.ps-block').forEach((el) => ro.observe(el));
+    }
+    // Web フォントが読み込まれると文字の幅が変わるので、読み込み後に測り直す
+    let alive = true;
+    document.fonts?.ready.then(() => { if (alive) measure(); });
+    return () => { alive = false; window.removeEventListener('beforeprint', measure); ro?.disconnect(); };
   }, [measure]);
 
   const download = () => {
@@ -99,7 +105,8 @@ export default function Proposal() {
   const upload = async (f: File) => {
     const r = importShare(await f.text());
     setImportMsg(r.ok
-      ? { ok: true, text: r.added > 0 ? `持ち寄りファイルを読み込みました。カードと図を合わせて${r.added}件足しました。` : '持ち寄りファイルを読み込みました。新しいカードと図はありませんでした（すでに読み込み済みです）。' }
+      ? { ok: true, text: (r.added > 0 ? `持ち寄りファイルを読み込みました。カードと図を合わせて${r.added}件足しました。` : '持ち寄りファイルを読み込みました。新しいカードと図はありませんでした（すでに読み込み済みです）。')
+          + (r.skipped ? `同じ識別子の図があったため、${r.skipped}枚は足しませんでした。` : '') }
       : { ok: false, text: r.message });
     if (fileRef.current) fileRef.current.value = '';
   };

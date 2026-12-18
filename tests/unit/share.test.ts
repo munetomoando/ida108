@@ -6,9 +6,11 @@ function fakeStorage() {
   const m = new Map<string, string>();
   const s = {
     quota: false,
+    /** このキーへの書き込みだけを失敗させる */
+    failKey: null as string | null,
     getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
     setItem(k: string, v: string) {
-      if (s.quota) throw new DOMException('quota', 'QuotaExceededError');
+      if (s.quota || k === s.failKey) throw new DOMException('quota', 'QuotaExceededError');
       m.set(k, v);
     },
     removeItem: (k: string) => { m.delete(k); },
@@ -74,7 +76,7 @@ describe('importShare：断る場合（今の図とカードは変わらない�
     const share = await seed();
     const before = snapshot();
     const r = share.importShare(shareJson({ version: 2 }));
-    expect(r).toEqual({ ok: false, message: expect.stringMatching(/版/) });
+    expect(r).toEqual({ ok: false, message: expect.stringMatching(/版1のファイルが必要です/) });
     expect(snapshot()).toEqual(before);
   });
 
@@ -88,6 +90,8 @@ describe('importShare：断る場合（今の図とカードは変わらない�
       shareJson({ figures: [{ ...fig('x'), kind: 'png', data: 'javascript:alert(1)' }] }),
       shareJson({ cards: [{ week: '3', text: 'a' }] }),
       shareJson({ cards: 'カード' }),
+      shareJson({ cards: [{ week: 0, text: 'a' }] }),
+      shareJson({ cards: [{ week: 15, text: 'a' }] }),
     ]) {
       const r = share.importShare(text);
       expect(r.ok).toBe(false);
@@ -106,7 +110,37 @@ describe('importShare：断る場合（今の図とカードは変わらない�
   });
 });
 
+describe('importShare：途中で失敗した場合', () => {
+  it('図の書き込みは通り、持ち寄りの記録だけ失敗したら、図（ids108.figures.v1）も元に戻す', async () => {
+    const share = await seed();
+    const before = snapshot();
+    store.failKey = 'ids108.shared.v1';
+    const r = share.importShare(shareJson());
+    expect(r).toEqual({ ok: false, message: expect.stringMatching(/保存先がいっぱい/) });
+    expect(snapshot()).toEqual(before);
+    const { listFigures } = await import('../../src/store/figures');
+    expect(listFigures().map((f) => f.title)).toEqual(['自分の図']);
+  });
+});
+
 describe('importShare：読み込む場合', () => {
+  it('同じ識別子で中身の違う図は足さず、その枚数を返す', async () => {
+    const share = await seed();
+    expect(share.importShare(shareJson())).toEqual({ ok: true, added: 2 });
+    const other = { ...fig('b1', '別の図'), data: '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>' };
+    expect(share.importShare(shareJson({ cards: [], figures: [other, fig('b2')] }))).toEqual({ ok: true, added: 1, skipped: 1 });
+  });
+
+  it('持ち寄りの図を消すと、持ち寄りの記録からも外れる', async () => {
+    const share = await seed();
+    share.importShare(shareJson());
+    const { deleteFigure } = await import('../../src/store/figures');
+    deleteFigure('b1');
+    expect(share.isSharedFigure('b1')).toBe(false);
+    expect(JSON.parse(store.getItem('ids108.shared.v1')!).figureIds).toEqual([]);
+    expect(share.listSharedCards().length).toBe(2);
+  });
+
   it('④同じ図を2回読み込んでも重複しない（図の id で見分ける）', async () => {
     const share = await seed();
     const { listFigures } = await import('../../src/store/figures');

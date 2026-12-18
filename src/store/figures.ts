@@ -2,6 +2,8 @@
 import { nowIso } from './progress';
 
 export const FIGURES_KEY = 'ids108.figures.v1';
+/** 持ち寄りで読み込んだカードと図の記録（中身は share.ts が扱う）。図を消したときに、ここからも外す */
+export const SHARED_KEY = 'ids108.shared.v1';
 
 export type Figure = { id: string; stepId: string; title: string; kind: 'svg' | 'png'; data: string; savedAt: string };
 
@@ -46,5 +48,11 @@ export function saveFigure(f: Omit<Figure, 'id' | 'savedAt'>): { ok: true } | { 
 
 export function deleteFigure(id: string): void {
   write(read().filter((f) => f.id !== id));
+  try {
+    const raw = localStorage.getItem(SHARED_KEY);
+    const x = raw ? JSON.parse(raw) : null;
+    if (x && Array.isArray(x.figureIds) && x.figureIds.includes(id))
+      localStorage.setItem(SHARED_KEY, JSON.stringify({ ...x, figureIds: x.figureIds.filter((y: unknown) => y !== id) }));
+  } catch { /* 記録が壊れていても、図を消すことはできる */ }
   notify();
 }

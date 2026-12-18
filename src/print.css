@@ -2,6 +2,7 @@
    提案1枚の紙面（src/pages/Proposal.tsx）。色・書体・角丸は styles.css のトークンだけを使う。
    画面の見本と印刷で同じ幅・同じ書体にして、画面で測った各欄の高さで A4 1枚に収まるかを判断する。
    幅と高さは A4 縦（210mm × 297mm）から余白 12mm ずつを引いた 186mm × 273mm（Proposal.tsx の PAGE_MM と合わせる）
+   色は styles.css の紙面用の変数（--paper など。ダークでも変えない）を使う
    ========================================================= */
 @page { size: A4 portrait; margin: 12mm; }
 
@@ -34,28 +35,29 @@
 }
 .pr-figure.is-selected { border-color: var(--line); background: var(--accent-soft); box-shadow: 3px 3px 0 var(--shadow); }
 .pr-figure input { accent-color: var(--accent); justify-self: start; }
-.pr-figure img { display: block; width: 100%; height: auto; background: #fff; }
+.pr-figure img { display: block; width: 100%; height: auto; background: var(--paper); }
 .pr-overflow strong { font-size: 16px; }
 
 /* 紙面（画面では見本として、横にはみ出すときはスクロールして見る） */
 .pr-preview { overflow-x: auto; max-width: 100%; padding: 4px 8px 12px 0; }
 .proposal-sheet {
   box-sizing: border-box; width: 186mm; min-height: 273mm; padding: 0;
-  background: #ffffff; color: #1d2140; font-family: var(--sans); font-size: 10.5pt; line-height: 1.6;
+  background: var(--paper); color: var(--paper-ink); font-family: var(--sans); font-size: 10.5pt; line-height: 1.6;
+  overflow-wrap: anywhere;
   outline: 2px solid var(--line); outline-offset: 0; box-shadow: var(--pop-shadow);
 }
 .ps-block { margin: 0 0 4mm; }
-.ps-head { display: flex; align-items: flex-start; gap: 6mm; border-bottom: 2px solid #1d2140; padding-bottom: 2mm; }
+.ps-head { display: flex; align-items: flex-start; gap: 6mm; border-bottom: 2px solid var(--paper-ink); padding-bottom: 2mm; }
 .ps-title { margin: 0; font: 900 18pt/1.3 var(--font-head); flex: none; }
 .ps-meta { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1mm 4mm; flex: 1; min-width: 0; }
 .ps-meta dt { font: 700 10pt/1.6 var(--font-head); }
-.ps-meta dd { margin: 0; min-height: 1.6em; }
+.ps-meta dd { margin: 0; min-height: 1.6em; min-width: 0; overflow-wrap: anywhere; }
 .ps-label { margin: 0 0 1mm; font: 900 12pt/1.4 var(--font-head); border-left: 4px solid var(--coral); padding-left: 2mm; }
 .ps-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ps-empty { min-height: 12mm; border-bottom: 1px dashed #a9acc0; }
+.ps-empty { min-height: 12mm; border-bottom: 1px dashed var(--paper-rule); }
 .ps-figure { margin: 0; }
 .ps-figure img { display: block; max-width: 100%; max-height: 90mm; width: auto; height: auto; }
-.ps-figure figcaption { font-size: 9pt; color: #4a4f6a; }
+.ps-figure figcaption { overflow-wrap: anywhere; font-size: 9pt; color: var(--paper-muted); }
 
 /* 印刷：紙面だけを出す */
 @media print {
@@ -64,5 +66,4 @@
   .pr-preview { overflow: visible; padding: 0; }
   .proposal-sheet { outline: none; box-shadow: none; min-height: 0; }
   .ps-block { break-inside: avoid; }
-  .ps-empty { border-bottom-color: #a9acc0; }
 }

@@ -45,6 +45,11 @@
   --pop-shadow: 5px 5px 0 var(--shadow);
   --spring: cubic-bezier(.34, 1.56, .64, 1);
   --gap: 16px;
+  /* 紙面（提案1枚の見本と印刷）。紙は白なので、ダークでも変えない（値はライトのトークンと同じ） */
+  --paper: #ffffff;
+  --paper-ink: #1d2140;
+  --paper-muted: #4a4f6a;
+  --paper-rule: #a9acc0;
   color-scheme: light;
 }
 
