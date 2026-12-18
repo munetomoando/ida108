@@ -21,6 +21,8 @@ const QUIZ_ID = 'quiz';
 let activeWork: RWork | null = null;
 let activeEpoch = -1;
 let preparing: Promise<void> | null = null;
+/** いまの準備が終わったか（R の起動を待たずに判断するため） */
+let prepared = false;
 
 /** このステップ用の R 環境を用意する（別のステップに移ったときと、R を再起動したあとに作り直す。準備中・準備済みなら同じものを返す） */
 export function prepareR(work: RWork, onProgress?: (msg: string) => void): Promise<void> {
@@ -40,6 +42,8 @@ export function prepareR(work: RWork, onProgress?: (msg: string) => void): Promi
   preparing = p;
   activeWork = work;
   activeEpoch = getEpoch();
+  prepared = false;
+  p.then(() => { if (preparing === p) prepared = true; }, () => undefined);
   p.catch(() => {
     if (preparing === p) {
       preparing = null;
@@ -86,6 +90,11 @@ export async function checkEdit(work: RWork, code: string): Promise<Attempt> {
   if (attempt.verdict.kind !== 'pass' || !attempt.run) return attempt;
   const res = await callR('check_exercise', { id: QUIZ_ID, check: work.quiz.check, code, output: stdoutText(attempt.run) });
   return { run: attempt.run, verdict: verdictFromCheck(res) };
+}
+
+/** このステップの R の準備ができているか（起動中・失敗・再起動のあとは false） */
+export function isPrepared(work: RWork): boolean {
+  return prepared && activeWork === work && activeEpoch === getEpoch();
 }
 
 /** answerFrom の式を学生の環境で評価した値（式がない・値がないときは null） */

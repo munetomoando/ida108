@@ -27,7 +27,7 @@ async function setCode(page: Page, code: string) {
 const editorText = (page: Page) => page.locator('.editor .cm-content').innerText();
 
 async function openAndRun(page: Page) {
-  await page.goto('/#/dev/r');
+  await page.goto('./#/dev/r');
   await page.getByRole('button', { name: '実行', exact: true }).click();
   await expect(page.locator('.output .console')).toContainText('total', SLOW);
 }
@@ -68,7 +68,7 @@ test('②edit のクイズ：正しく書き換えると「正解」、別の列
 
 test('③閉じかっこを消すと日本語の説明が出て、「最初のコードに戻す」で元に戻る', async ({ page }) => {
   await blockExternal(page);
-  await page.goto('/#/dev/r');
+  await page.goto('./#/dev/r');
   const original = await editorText(page);
   await setCode(page, original.replace('summarise(total = sum(sales_yen))', 'summarise(total = sum(sales_yen)'));
   await page.getByRole('button', { name: '実行', exact: true }).click();
@@ -95,4 +95,26 @@ test('④無限ループで固まっても「R を再起動」で次の実行が
   await page.getByRole('button', { name: '実行', exact: true }).click();
   await expect(page.locator('.output .console')).toContainText('弁当', SLOW);
   await expect(page.locator('.output canvas.plot')).toHaveCount(1);
+});
+
+// R の起動が終わらない場合（回線が細い）。確認の選択肢は R を待たずに答えられる
+test('⑤R の起動が終わらなくても、選択肢のクイズに正解するとすぐ完了する', async ({ page }) => {
+  await page.route('**/webr/**', () => { /* 応答しない（起動が終わらない） */ });
+  await page.goto('./#/dev/r?quiz=choice');
+  await page.getByLabel('group_by(category)', { exact: true }).check();
+  await page.getByRole('button', { name: '答え合わせ' }).click();
+  await expect(page.getByText('正解です。')).toBeVisible();
+  await expect(page.getByTestId('dev-done')).toBeVisible({ timeout: 5_000 });
+  expect(await page.evaluate(() => (window as unknown as { __answer?: unknown }).__answer)).toBeNull();
+});
+
+// R が起動しない場合（webR 本体を取れない）。「実行」では R のエラーと取り違えない文言で伝える
+test('⑥R が起動しないまま「実行」を押すと、起動できなかったことを伝える', async ({ page }) => {
+  await page.route('**/webr/**', (route) => route.abort());
+  await page.goto('./#/dev/r');
+  await page.getByRole('button', { name: '実行', exact: true }).click();
+  const err = page.locator('.feedback-error');
+  await expect(err).toContainText('R を起動できませんでした', SLOW);
+  await expect(err).not.toContainText('R がエラーを出しました');
+  await expect(page.getByRole('button', { name: 'もう一度試す' })).toBeVisible();
 });

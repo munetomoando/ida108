@@ -5,9 +5,11 @@ import Placeholder from './pages/Placeholder';
 import { TOTAL_STEPS } from './content/loader';
 import { doneCount, useProgress } from './store/progress';
 
-// 開発用の見本ページ。本番のビルドには入らない
-const DevExplore = import.meta.env.DEV ? lazy(() => import('./pages/DevExplore')) : null;
-const DevR = import.meta.env.DEV ? lazy(() => import('./pages/DevR')) : null;
+// 開発用の見本ページ。公開用のビルドには入らない
+// VITE_IDS108_DEV_PAGES=1 を付けたビルドにも入れる（GitHub Pages と同じ静的配信で E2E を確かめるため。公開用のビルドには付けない）
+const devPages = import.meta.env.DEV || import.meta.env.VITE_IDS108_DEV_PAGES === '1';
+const DevExplore = devPages ? lazy(() => import('./pages/DevExplore')) : null;
+const DevR = devPages ? lazy(() => import('./pages/DevR')) : null;
 
 // GitHub Pages ではサーバー側の書き換えができないため、ハッシュ方式のルーティングを使う（#/step/011）
 export default function App() {

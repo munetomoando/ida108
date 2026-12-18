@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RWork } from '../content/types';
-import { checkEdit, evalAnswer, prepareR, runCode } from '../runtime/grader';
+import { checkEdit, evalAnswer, isPrepared, prepareR, runCode } from '../runtime/grader';
 import type { Attempt } from '../runtime/grader';
-import { restartR } from '../runtime/webr';
+import { getRuntimeState, restartR } from '../runtime/webr';
 import CodeEditor from './CodeEditor';
 import Markdown from './Markdown';
 import OutputPane from './OutputPane';
 import RuntimeStatus from './RuntimeStatus';
 import { QuizInput } from './CheckQuiz';
+
+const START_FAILED = 'R を起動できませんでした。上の「もう一度試す」を押してください。回線が細いときは、少し待ってから試すと動くことがあります。';
 
 type Props = { work: RWork; onDone: (answer: number | string | null) => void; onFigure?: (png: string) => void };
 
@@ -61,7 +63,9 @@ export default function RStep({ work, onDone, onFigure }: Props) {
       }
     } catch (e) {
       if (my !== seq.current) return;
-      setAttempt({ verdict: { kind: 'error', message: e instanceof Error ? e.message : String(e), ja: null } });
+      // R が起動できなかったときは、R のエラーと取り違えない文言にする
+      const failed = getRuntimeState().phase === 'failed';
+      setAttempt({ verdict: { kind: 'error', message: e instanceof Error ? e.message : String(e), ja: failed ? START_FAILED : null } });
       setChecked(false);
     } finally {
       if (my === seq.current) setBusy(false);
@@ -77,9 +81,11 @@ export default function RStep({ work, onDone, onFigure }: Props) {
 
   const reset = () => { setCode(work.code); setAttempt(null); setChecked(false); setSaved(false); };
 
+  // 選択肢のクイズは R なしでも答えられる。answerFrom は R の準備ができているときだけ評価し、それ以外は null ですぐ完了にする
   const chooseOk = async (ok: boolean) => {
     if (!ok) return;
-    onDoneRef.current(await evalAnswer(work).catch(() => null));
+    const answer = isPrepared(work) ? await evalAnswer(work).catch(() => null) : null;
+    onDoneRef.current(answer);
   };
 
   const v = attempt?.verdict;

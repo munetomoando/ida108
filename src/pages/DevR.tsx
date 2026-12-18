@@ -1,3 +1,5 @@
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import RStep from '../components/RStep';
 import type { RWork } from '../content/types';
 
@@ -33,13 +35,32 @@ export const FIXTURE: RWork = {
   saveFigure: true,
 };
 
+/** 選択肢のクイズの見本（#/dev/r?quiz=choice） */
+export const CHOICE_FIXTURE: RWork = {
+  ...FIXTURE,
+  quiz: {
+    kind: 'choice',
+    question: 'カテゴリーごとに分けているのは、コードのどの部分ですか。',
+    options: [
+      { text: 'group_by(category)', correct: true, why: 'group_by() で、後の集計をカテゴリーごとに行うよう指定しています。' },
+      { text: 'summarise(total = sum(sales_yen))', why: 'これはグループごとの合計を計算する部分です。' },
+      { text: 'arrange(desc(total))', why: 'これは並べ替えの部分です。' },
+      { text: 'geom_col()', why: 'これは棒グラフを描く部分です。' },
+    ],
+  },
+};
+
 export default function DevR() {
+  const [params] = useSearchParams();
+  const work = useMemo(() => (params.get('quiz') === 'choice' ? CHOICE_FIXTURE : FIXTURE), [params]);
+  const [done, setDone] = useState(false);
   return (
     <div className="gt-flow">
       <h1>開発用：R のステップの部品</h1>
+      {done && <p className="explore-note" data-testid="dev-done">onDone が呼ばれました。</p>}
       <RStep
-        work={FIXTURE}
-        onDone={(a) => { (window as unknown as { __answer?: unknown }).__answer = a; }}
+        work={work}
+        onDone={(a) => { (window as unknown as { __answer?: unknown }).__answer = a; setDone(true); }}
         onFigure={(png) => { (window as unknown as { __figure?: unknown }).__figure = png; }}
       />
     </div>
