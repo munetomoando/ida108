@@ -304,6 +304,21 @@ check("⑥ 配送の遅れが delay_cause の便と配送会社に集中し、�
   must(st_d$s[st_d$late] > 1.5 * st_d$s[!st_d$late], "遅れた便で欠品が増えていない")
 })
 
+check("⑥ 降水量が truth.json の rain_mm 以上の日は、遅れた便の割合が rain_late_prob くらい上がり、欠品は遅れ1分ごとに stockout_per_min 増える", {
+  dv <- rd_new("deliveries.csv"); rn <- truth$delay_cause$rain
+  must(!is.null(dv) && !is.null(rn) && !is.null(w), "データか truth（delay_cause.rain）がない")
+  rain <- w$precip[match(as.Date(dv$date), as.Date(w$date))] >= rn$rain_mm
+  must(!any(is.na(rain)), "配送の日に気象のデータがない日がある")
+  sh <- tapply(dv$delay_min > 0, rain, mean)
+  show("雨の日の遅れた便の割合の上がり方", sh[["TRUE"]] - sh[["FALSE"]], rn$rain_late_prob)
+  must(abs(sh[["TRUE"]] - rn$late_share_rain) < 1e-4 && abs(sh[["FALSE"]] - rn$late_share_dry) < 1e-4, "truth.json の late_share が deliveries.csv と合わない")
+  must(length(unique(dv$date[rain])) == rn$rain_days, "雨の日の日数が truth.json と合わない")
+  must(abs((sh[["TRUE"]] - sh[["FALSE"]]) - rn$rain_late_prob) < 0.03, "雨の日の上がり方が rain_late_prob の ±3ポイントに入らない")
+  b <- unname(coef(lm(stockout_items ~ delay_min, data = dv))[2])
+  show("欠品の品目数の傾き（1分あたり）", b, truth$delay_cause$stockout_per_min)
+  must(abs(b - truth$delay_cause$stockout_per_min) < 0.005, "欠品の傾きが stockout_per_min の ±0.005 に入らない")
+})
+
 # 第10回：A/B テスト
 check("⑥ A/B テストの差が ad_lift の ±20% に入り、クリックした人だけの比較は大きく見誤る", {
   ab <- rd_new("ad_test.csv")

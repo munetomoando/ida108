@@ -133,7 +133,9 @@ truth$delay_cause <- list(
   late_prob = P$delivery$cause_late_prob, late_mean_min = P$delivery$cause_late_mean,
   usual_late_prob = P$delivery$late_prob, usual_late_mean_min = P$delivery$late_mean,
   expected_delay_by_cell = expected_delay(P, dv, w),
-  explain = "朝便のそらいろ物流だけ、遅れる便の割合と遅れの長さが大きい。そらいろ物流は朝便を多く受け持つので、会社だけで集計するとそらいろ物流全体が遅いように見えるが、昼便・夜便はほかの会社と同じくらい。遅れが長いほど欠品の品目数が増える"
+  rain = rain_delay(P, dv, w),
+  explain = "朝便のそらいろ物流だけ、遅れる便の割合と遅れの長さが大きい。そらいろ物流は朝便を多く受け持つので、会社だけで集計するとそらいろ物流全体が遅いように見えるが、昼便・夜便はほかの会社と同じくらい。遅れが長いほど欠品の品目数が増える（stockout_per_min）。降水量が rain.rain_mm 以上の日（東京の気象庁の日別値）は、どの便・会社でも遅れる便の割合が rain.rain_late_prob だけ上がる。rain.late_share_* は deliveries.csv で測った値",
+  stockout_base = P$delivery$stockout_base, stockout_per_min = P$delivery$stockout_per_min
 )
 truth$ad_lift <- P$ad$ad_lift
 truth$ad <- list(

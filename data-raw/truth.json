@@ -170,7 +170,17 @@
         "expected_delay_min": 2.25
       }
     ],
-    "explain": "朝便のそらいろ物流だけ、遅れる便の割合と遅れの長さが大きい。そらいろ物流は朝便を多く受け持つので、会社だけで集計するとそらいろ物流全体が遅いように見えるが、昼便・夜便はほかの会社と同じくらい。遅れが長いほど欠品の品目数が増える"
+    "rain": {
+      "rain_mm": 10,
+      "rain_late_prob": 0.15,
+      "rain_days": 40,
+      "dry_days": 325,
+      "late_share_rain": 0.4367,
+      "late_share_dry": 0.2831
+    },
+    "explain": "朝便のそらいろ物流だけ、遅れる便の割合と遅れの長さが大きい。そらいろ物流は朝便を多く受け持つので、会社だけで集計するとそらいろ物流全体が遅いように見えるが、昼便・夜便はほかの会社と同じくらい。遅れが長いほど欠品の品目数が増える（stockout_per_min）。降水量が rain.rain_mm 以上の日（東京の気象庁の日別値）は、どの便・会社でも遅れる便の割合が rain.rain_late_prob だけ上がる。rain.late_share_* は deliveries.csv で測った値",
+    "stockout_base": 0.4,
+    "stockout_per_min": 0.05
   },
   "ad_lift": 0.1,
   "ad": {

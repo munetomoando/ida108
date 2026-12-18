@@ -37,3 +37,12 @@ expected_delay <- function(P, dv, w) {
     (ifelse(cause, D$cause_late_mean, D$late_mean) + 0.5)
   dv |> mutate(e = e) |> group_by(slot, carrier) |> summarise(expected_delay_min = round(mean(e), 2), .groups = "drop")
 }
+
+# 教員用：雨の日（降水量 rain_mm 以上）とそれ以外の日の、遅れた便の割合（deliveries.csv で測った値）
+rain_delay <- function(P, dv, w) {
+  D <- P$delivery
+  rain <- w$precip[match(dv$date, as.Date(w$date))] >= D$rain_mm
+  list(rain_mm = D$rain_mm, rain_late_prob = D$rain_late_prob,
+       rain_days = length(unique(dv$date[rain])), dry_days = length(unique(dv$date[!rain])),
+       late_share_rain = round(mean(dv$delay_min[rain] > 0), 4), late_share_dry = round(mean(dv$delay_min[!rain] > 0), 4))
+}

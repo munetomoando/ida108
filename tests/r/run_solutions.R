@@ -37,10 +37,17 @@ start_error <- list("063" = "night_hour")
 must_fail <- list(
   "060" = list(c('"S01"', 'S17'), c('"S01"', '"s17"')),
   "062" = list(c("y = total)", "y = total, color = shift)"), c("y = total)", 'y = total, fill = "shift")'),
-               c("y = total)", "y = total, fill = shif)"))
+               c("y = total)", "y = total, fill = shif)")),
+  "066" = list(c("delay_min > 0", "delay_min > 30"), c("delay_min > 0", "delay_min >= 3"), c("delay_min > 0", "delay_min <= 30")),
+  "067" = list(c("group_by(carrier)", 'group_by("slot")'), c("group_by(carrier)", "group_by(slot, carrier)")),
+  "068" = list(c("group_by(carrier)", "group_by(slot)"), c("group_by(carrier)", "group_by(store_id, carrier)")),
+  "072" = list(c('slot == "朝便"', 'slot == "昼"'), c('slot == "朝便"', 'slot != "朝便"'), c('slot == "朝便"', 'slot == "夜便"'))
 )
 must_pass <- list(
-  "062" = list(c("geom_col()", "geom_col(aes(fill = shift))"))
+  "062" = list(c("geom_col()", "geom_col(aes(fill = shift))")),
+  "066" = list(c("delay_min > 0", "delay_min > 29"), c("delay_min > 0", "30 <= delay_min")),
+  "068" = list(c("group_by(carrier)", "group_by(carrier, slot)")),
+  "072" = list(c('slot == "朝便"', "slot == '昼便'"), c('slot == "朝便"', '"昼便" == slot'))
 )
 
 failures <- character()
