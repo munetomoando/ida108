@@ -1,12 +1,9 @@
 import { Link } from 'react-router-dom';
 import type { Progress } from '../store/progress';
-
-// タスク2で src/content/types.ts ができるまでの、この部品だけで使う型
-export type WeekMapStep = { id: string; title: string };
-export type WeekMapWeek = { id: number; steps: WeekMapStep[] };
+import type { Week } from '../content/types';
 
 /** 1回分の8ステップを、完了状況つきで並べる。isReady で教材のあるステップだけをリンクにする */
-export default function WeekMap({ week, progress, current, isReady = () => true }: { week: WeekMapWeek; progress: Progress; current?: string; isReady?: (id: string) => boolean }) {
+export default function WeekMap({ week, progress, current, isReady = () => true }: { week: Pick<Week, 'id' | 'steps'>; progress: Progress; current?: string; isReady?: (id: string) => boolean }) {
   return (
     <ol className="part-map" aria-label={`第${week.id}回のステップ`}>
       {week.steps.map((s, i) => {

@@ -1,0 +1,137 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ids108 のステップ",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "week", "title", "request", "predict", "work", "result", "reveal", "name", "check", "card"],
+  "definitions": {
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "why"],
+      "properties": { "text": { "type": "string", "minLength": 1 }, "correct": { "type": "boolean" }, "why": { "type": "string", "minLength": 1 } }
+    },
+    "cell": { "type": ["string", "number", "null"] },
+    "pipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filter": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["col", "op", "value"],
+            "properties": {
+              "col": { "type": "string" },
+              "op": { "enum": ["==", "!=", ">", ">=", "<", "<=", "in"] },
+              "value": { "anyOf": [{ "$ref": "#/definitions/cell" }, { "type": "array", "items": { "$ref": "#/definitions/cell" } }] }
+            }
+          }
+        },
+        "mutate": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": false, "required": ["as", "expr"], "properties": { "as": { "type": "string" }, "expr": { "type": "string" } } }
+        },
+        "group": { "type": "array", "items": { "type": "string" } },
+        "summarize": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["col", "fn", "as"],
+            "properties": { "col": { "type": "string" }, "fn": { "enum": ["sum", "mean", "median", "count", "max", "min"] }, "as": { "type": "string" } }
+          }
+        },
+        "arrange": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": false, "required": ["col"], "properties": { "col": { "type": "string" }, "desc": { "type": "boolean" } } }
+        },
+        "head": { "type": "integer", "minimum": 1 },
+        "chart": {
+          "type": "object", "additionalProperties": false, "required": ["kind", "x"],
+          "properties": { "kind": { "enum": ["bar", "line", "scatter", "hist"] }, "x": { "type": "string" }, "y": { "type": "string" }, "color": { "type": "string" } }
+        }
+      }
+    },
+    "predictItem": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["id", "type", "prompt", "min", "max"],
+          "properties": { "id": { "type": "string" }, "type": { "const": "number" }, "prompt": { "type": "string" }, "unit": { "type": "string" }, "min": { "type": "number" }, "max": { "type": "number" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["id", "type", "prompt", "options"],
+          "properties": { "id": { "type": "string" }, "type": { "const": "choice" }, "prompt": { "type": "string" }, "options": { "type": "array", "minItems": 2, "items": { "type": "string" } } }
+        }
+      ]
+    },
+    "exploreWork": {
+      "type": "object", "additionalProperties": false, "required": ["type", "data", "pipeline", "editable"],
+      "properties": {
+        "type": { "const": "explore" },
+        "data": { "type": "string" },
+        "pipeline": { "$ref": "#/definitions/pipeline" },
+        "editable": { "type": "array", "items": { "enum": ["filter", "mutate", "group", "summarize", "arrange", "head", "chart"] } },
+        "goal": { "$ref": "#/definitions/pipeline" },
+        "answerFrom": { "type": "object", "additionalProperties": false, "required": ["row", "col"], "properties": { "row": { "type": "integer", "minimum": 0 }, "col": { "type": "string" } } },
+        "saveFigure": { "type": "boolean" }
+      }
+    },
+    "rWork": {
+      "type": "object", "additionalProperties": false, "required": ["type", "data", "code"],
+      "properties": {
+        "type": { "const": "r" },
+        "data": { "type": "array", "items": { "type": "string" } },
+        "setup": { "type": "string" },
+        "code": { "type": "string" },
+        "quiz": {
+          "oneOf": [
+            {
+              "type": "object", "additionalProperties": false, "required": ["kind", "question", "options"],
+              "properties": { "kind": { "const": "choice" }, "question": { "type": "string" }, "options": { "type": "array", "minItems": 2, "items": { "$ref": "#/definitions/option" } } }
+            },
+            {
+              "type": "object", "additionalProperties": false, "required": ["kind", "question", "solution", "check", "hints"],
+              "properties": { "kind": { "const": "edit" }, "question": { "type": "string" }, "solution": { "type": "string" }, "check": { "type": "string" }, "hints": { "type": "array", "items": { "type": "string" } } }
+            }
+          ]
+        },
+        "answerFrom": { "type": "string" },
+        "saveFigure": { "type": "boolean" }
+      }
+    }
+  },
+  "properties": {
+    "id": { "type": "string", "pattern": "^\\d{3}$" },
+    "week": { "type": "integer", "minimum": 1, "maximum": 14 },
+    "title": { "type": "string", "minLength": 1 },
+    "request": {
+      "type": "object", "additionalProperties": false, "required": ["from", "text"],
+      "properties": { "from": { "type": "string", "minLength": 1 }, "text": { "type": "string", "minLength": 1 } }
+    },
+    "predict": { "type": "array", "items": { "$ref": "#/definitions/predictItem" } },
+    "work": {
+      "oneOf": [
+        { "$ref": "#/definitions/exploreWork" },
+        { "$ref": "#/definitions/rWork" },
+        { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "const": "none" } } }
+      ]
+    },
+    "result": { "type": "string", "minLength": 1 },
+    "reveal": { "type": "string", "minLength": 1 },
+    "name": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["term", "en", "definition", "job"],
+          "properties": { "term": { "type": "string", "minLength": 1 }, "en": { "type": "string" }, "definition": { "type": "string" }, "job": { "type": "string" } }
+        }
+      ]
+    },
+    "check": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["question", "options"],
+        "properties": { "question": { "type": "string", "minLength": 1 }, "options": { "type": "array", "minItems": 2, "items": { "$ref": "#/definitions/option" } } }
+      }
+    },
+    "card": { "type": ["string", "null"] }
+  }
+}

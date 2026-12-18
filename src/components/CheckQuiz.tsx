@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import Markdown from './Markdown';
+import type { Option, Step } from '../content/types';
 
-// タスク2で src/content/types.ts ができるまでの、この部品だけで使う型
-export type QuizOption = { text: string; correct?: boolean; why: string };
-export type CheckQuestion = { question: string; options: QuizOption[] };
+type QuizOption = Option;
+type CheckQuestion = Step['check'][number];
 
 /** 理由つきの4択。間違えても理由を読んで選び直せる */
 export function QuizInput({ options, onSave }: { options: QuizOption[]; onSave: (v: { value: number; ok: boolean }) => void }) {

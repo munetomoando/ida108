@@ -1,9 +1,8 @@
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
 import Toc from './pages/Toc';
 import Placeholder from './pages/Placeholder';
+import { TOTAL_STEPS } from './content/loader';
 import { doneCount, useProgress } from './store/progress';
-
-export const TOTAL_STEPS = 108;
 
 // GitHub Pages ではサーバー側の書き換えができないため、ハッシュ方式のルーティングを使う（#/step/011）
 export default function App() {
