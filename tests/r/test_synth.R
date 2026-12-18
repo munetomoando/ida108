@@ -103,15 +103,17 @@ check("② 単純な前後比較（値引きの週と前の週）では、値引
   must(naive > truth$promo_lift * 1.2, "前後比較が promo_lift の1.2倍を超えていない（交絡が効いていない）")
 })
 
-check("③ 気温（最高気温1℃刻み）をそろえて比べると promo_lift の ±20% に入る", {
+check("③ 同じ月で最高気温（1℃刻み）をそろえて比べると promo_lift の ±20% に入る", {
   must(length(week_start) > 0, "値引きの週がない")
-  summer <- chain |> filter(as.integer(format(date, "%m")) %in% 6:9) |> mutate(bin = floor(temp_max))
-  by_bin <- summer |> group_by(bin) |>
+  # 区切りは「月×最高気温1℃」。1℃だけで区切ると、7・8月の客数の倍率などが残って 0.22 前後に偏る
+  summer <- chain |> mutate(month = as.integer(format(date, "%m"))) |> filter(month %in% 6:9) |>
+    mutate(bin = floor(temp_max))
+  by_bin <- summer |> group_by(month, bin) |>
     summarise(n_p = sum(promo == 1), m_p = mean(sales[promo == 1]), m_n = mean(sales[promo == 0]),
               .groups = "drop") |>
     filter(n_p > 0, is.finite(m_n))
   adj <- sum(by_bin$n_p * by_bin$m_p / by_bin$m_n) / sum(by_bin$n_p) - 1
-  show("気温をそろえた比較", adj, truth$promo_lift)
+  show("同じ月・同じ気温での比較", adj, truth$promo_lift)
   must(abs(adj - truth$promo_lift) <= 0.2 * truth$promo_lift, "±20% に入らない")
 })
 
