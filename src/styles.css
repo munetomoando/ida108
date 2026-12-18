@@ -590,3 +590,25 @@ main { min-height: 70vh; }
 @media print {
   .rule-card { box-shadow: none; break-inside: avoid; }
 }
+
+/* ---- 画面の操作の部品（Explore） ---- */
+.explore { display: grid; gap: 16px; min-width: 0; max-width: 100%; }
+.explore-note { color: var(--muted); font-size: 14px; margin: 4px 0; }
+.pe { display: grid; gap: 12px; }
+.pe-stage { border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); padding: 10px 14px 14px; margin: 0; min-width: 0; }
+.pe-stage legend { font-family: var(--font-head); font-weight: 900; padding: 0 6px; }
+.pe-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pe select, .pe input { font: inherit; min-height: 40px; padding: 4px 8px; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); max-width: 100%; }
+.pe input[type='number'] { width: 7em; }
+.data-table { min-width: 0; max-width: 100%; }
+.data-table-count { font-weight: 700; margin: 0 0 6px; }
+.data-table-scroll { overflow-x: auto; max-width: 100%; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.data-table table { border-collapse: collapse; font-size: 14px; white-space: nowrap; min-width: 100%; }
+.data-table th, .data-table td { padding: 6px 12px; border-bottom: 1px solid var(--line-soft); text-align: left; }
+.data-table th { background: var(--accent-soft); position: sticky; top: 0; }
+.data-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.chart { margin: 0; max-width: 100%; }
+.chart-svg { width: 100%; height: auto; max-width: 720px; border: 2px solid var(--line); border-radius: var(--r-sm); display: block; }
+.rpeek { border: 2px solid var(--line-soft); border-radius: var(--r-sm); padding: 8px 14px; background: var(--surface); }
+.rpeek summary { cursor: pointer; font-weight: 700; }
+.rpeek-code { overflow-x: auto; max-width: 100%; margin: 8px 0 0; padding: 10px; background: var(--code-bg); font-family: var(--mono); font-size: 13.5px; }

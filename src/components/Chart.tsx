@@ -1,0 +1,140 @@
+import { forwardRef, useMemo } from 'react';
+import type { Pipeline, Row } from '../explore/pipeline';
+
+/** 軸の目盛り。きりのよい刻み（1・2・5 × 10 のべき）で、min と max を含む範囲を返す */
+export function niceTicks(min: number, max: number, n: number): number[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+  if (min === max) { const d = min === 0 ? 1 : Math.abs(min) * 0.1; min -= d; max += d; }
+  const raw = (max - min) / Math.max(1, n);
+  const exp = Math.floor(Math.log10(raw));
+  const f = raw / 10 ** exp;
+  const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * 10 ** exp;
+  const start = Math.floor(min / step + 1e-9);
+  const end = Math.ceil(max / step - 1e-9);
+  const digits = Math.max(0, -Math.floor(Math.log10(step)) + 1);
+  const out: number[] = [];
+  for (let i = start; i <= end; i++) out.push(Number((i * step).toFixed(digits)));
+  return out;
+}
+
+const W = 640, H = 360, M = { l: 64, r: 16, t: 16, b: 56 };
+const PW = W - M.l - M.r, PH = H - M.t - M.b;
+const COLORS = ['var(--accent)', 'var(--coral)', 'var(--pass-fill)', 'var(--yellow)', '#7a5cff', '#1d2140'];
+const MAX_POINTS = 3000;
+const MAX_BARS = 30;
+
+const fmt = (v: number) => (Math.abs(v) >= 10000 ? v.toLocaleString('ja-JP') : String(Number(v.toPrecision(6))));
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+type Props = { rows: Row[]; chart: NonNullable<Pipeline['chart']> };
+
+/** 画面操作の結果を描く SVG のグラフ（棒・折れ線・散布図・ヒストグラム）。ライブラリは使わない */
+const Chart = forwardRef<SVGSVGElement, Props>(function Chart({ rows, chart }, ref) {
+  const model = useMemo(() => build(rows, chart), [rows, chart]);
+  if (!model) {
+    return <p className="explore-note" role="status">このグラフを描くには、列の指定を確かめてください（{chart.kind === 'hist' ? '横軸に数値の列' : '横軸と縦軸の列'}が必要です）。</p>;
+  }
+  const { yTicks, xTicks, xs, ys, marks, xLabel, yLabel, note } = model;
+  return (
+    <figure className="chart">
+      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${yLabel}と${xLabel}のグラフ`} xmlns="http://www.w3.org/2000/svg" className="chart-svg">
+        <rect x="0" y="0" width={W} height={H} fill="var(--surface, #fff)" />
+        {yTicks.map((t) => (
+          <g key={`y${t}`}>
+            <line x1={M.l} x2={W - M.r} y1={ys(t)} y2={ys(t)} stroke="var(--line-soft)" />
+            <text x={M.l - 8} y={ys(t) + 4} textAnchor="end" fontSize="12" fill="var(--muted)">{fmt(t)}</text>
+          </g>
+        ))}
+        {xTicks.map((t, i) => (
+          <text key={`x${i}`} x={xs(t.at)} y={H - M.b + 18} textAnchor="middle" fontSize="12" fill="var(--muted)">{t.label}</text>
+        ))}
+        <line x1={M.l} x2={M.l} y1={M.t} y2={M.t + PH} stroke="var(--line)" />
+        <line x1={M.l} x2={W - M.r} y1={M.t + PH} y2={M.t + PH} stroke="var(--line)" />
+        {marks}
+        <text x={M.l + PW / 2} y={H - 8} textAnchor="middle" fontSize="13" fill="var(--ink)">{xLabel}</text>
+        <text x={14} y={M.t + PH / 2} textAnchor="middle" fontSize="13" fill="var(--ink)" transform={`rotate(-90 14 ${M.t + PH / 2})`}>{yLabel}</text>
+      </svg>
+      {note && <figcaption className="explore-note">{note}</figcaption>}
+    </figure>
+  );
+});
+export default Chart;
+
+type Tick = { at: number; label: string };
+type Model = {
+  yTicks: number[]; xTicks: Tick[]; xs: (v: number) => number; ys: (v: number) => number;
+  marks: JSX.Element[]; xLabel: string; yLabel: string; note?: string;
+};
+
+function linear(d0: number, d1: number, r0: number, r1: number) {
+  return (v: number) => (d1 === d0 ? (r0 + r1) / 2 : r0 + ((v - d0) / (d1 - d0)) * (r1 - r0));
+}
+
+function build(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | null {
+  if (rows.length === 0) return null;
+  if (c.kind === 'hist') return buildHist(rows, c.x);
+  if (!c.y) return null;
+  if (c.kind === 'scatter') return buildScatter(rows, c);
+  return buildCategorical(rows, c);
+}
+
+function buildHist(rows: Row[], x: string): Model | null {
+  const vs = rows.map((r) => num(r[x])).filter((v): v is number => v !== null);
+  if (vs.length === 0) return null;
+  let lo = vs[0], hi = vs[0];
+  for (const v of vs) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  const edges = niceTicks(lo, hi, 10);
+  const bins = new Array(edges.length - 1).fill(0) as number[];
+  const w = edges[1] - edges[0];
+  for (const v of vs) bins[Math.min(bins.length - 1, Math.max(0, Math.floor((v - edges[0]) / w)))]++;
+  const yTicks = niceTicks(0, Math.max(...bins), 5);
+  const xs = linear(edges[0], edges[edges.length - 1], M.l, M.l + PW);
+  const ys = linear(yTicks[0], yTicks[yTicks.length - 1], M.t + PH, M.t);
+  const marks = bins.map((n, i) => (
+    <rect key={i} x={xs(edges[i]) + 1} y={ys(n)} width={Math.max(1, xs(edges[i + 1]) - xs(edges[i]) - 2)} height={M.t + PH - ys(n)} fill="var(--accent)" stroke="var(--line)" />
+  ));
+  const step = Math.ceil(edges.length / 8);
+  return { yTicks, xs, ys, marks, xTicks: edges.filter((_, i) => i % step === 0).map((e) => ({ at: e, label: fmt(e) })), xLabel: x, yLabel: '件数' };
+}
+
+function buildScatter(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | null {
+  const pts = rows.map((r) => ({ x: num(r[c.x]), y: num(r[c.y!]), g: c.color ? String(r[c.color] ?? 'NA') : '' }))
+    .filter((p): p is { x: number; y: number; g: string } => p.x !== null && p.y !== null);
+  if (pts.length === 0) return null;
+  const stride = Math.max(1, Math.ceil(pts.length / MAX_POINTS));
+  const shown = pts.filter((_, i) => i % stride === 0);
+  const xt = niceTicks(Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x)), 6);
+  const yTicks = niceTicks(Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y)), 5);
+  const xs = linear(xt[0], xt[xt.length - 1], M.l, M.l + PW);
+  const ys = linear(yTicks[0], yTicks[yTicks.length - 1], M.t + PH, M.t);
+  const groups = [...new Set(shown.map((p) => p.g))];
+  const marks = shown.map((p, i) => (
+    <circle key={i} cx={xs(p.x)} cy={ys(p.y)} r="3" fill={COLORS[groups.indexOf(p.g) % COLORS.length]} fillOpacity="0.6" />
+  ));
+  return {
+    yTicks, xs, ys, marks, xTicks: xt.map((t) => ({ at: t, label: fmt(t) })), xLabel: c.x, yLabel: c.y!,
+    note: stride > 1 ? `点が多いため、${pts.length.toLocaleString('ja-JP')} 件のうち ${shown.length.toLocaleString('ja-JP')} 件だけを描いています。` : undefined,
+  };
+}
+
+function buildCategorical(rows: Row[], c: NonNullable<Pipeline['chart']>): Model | null {
+  const all = rows.map((r) => ({ x: r[c.x], y: num(r[c.y!]) })).filter((p) => p.y !== null) as { x: string | number | null; y: number }[];
+  if (all.length === 0) return null;
+  const cut = all.length > MAX_BARS && c.kind === 'bar';
+  const data = cut ? all.slice(0, MAX_BARS) : all.length > MAX_POINTS ? all.filter((_, i) => i % Math.ceil(all.length / MAX_POINTS) === 0) : all;
+  const ymax = Math.max(...data.map((d) => d.y)), ymin = Math.min(0, ...data.map((d) => d.y));
+  const yTicks = niceTicks(ymin, ymax, 5);
+  const ys = linear(yTicks[0], yTicks[yTicks.length - 1], M.t + PH, M.t);
+  const n = data.length;
+  const slot = PW / n;
+  const xs = (i: number) => M.l + slot * (i + 0.5);
+  const label = (v: string | number | null) => (v === null ? 'NA' : String(v));
+  const every = Math.ceil(n / 10);
+  const xTicks = data.map((d, i) => ({ at: i, label: label(d.x) })).filter((_, i) => i % every === 0);
+  const base = ys(Math.max(0, yTicks[0]));
+  const marks = c.kind === 'bar'
+    ? data.map((d, i) => <rect key={i} x={xs(i) - slot * 0.4} y={Math.min(ys(d.y), base)} width={slot * 0.8} height={Math.abs(base - ys(d.y))} fill="var(--accent)" stroke="var(--line)" />)
+    : [<polyline key="l" fill="none" stroke="var(--accent)" strokeWidth="2" points={data.map((d, i) => `${xs(i)},${ys(d.y)}`).join(' ')} />];
+  const note = cut ? `行が多いため、最初の ${MAX_BARS} 本だけを描いています。` : undefined;
+  return { yTicks, xs, ys, marks, xTicks, xLabel: c.x, yLabel: c.y!, note };
+}

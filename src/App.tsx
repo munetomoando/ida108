@@ -1,8 +1,12 @@
+import { lazy, Suspense } from 'react';
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
 import Toc from './pages/Toc';
 import Placeholder from './pages/Placeholder';
 import { TOTAL_STEPS } from './content/loader';
 import { doneCount, useProgress } from './store/progress';
+
+// 開発用の見本ページ。本番のビルドには入らない
+const DevExplore = import.meta.env.DEV ? lazy(() => import('./pages/DevExplore')) : null;
 
 // GitHub Pages ではサーバー側の書き換えができないため、ハッシュ方式のルーティングを使う（#/step/011）
 export default function App() {
@@ -27,6 +31,7 @@ export default function App() {
           <Route path="/step/:id" element={<Placeholder title="ステップ" />} />
           <Route path="/progress" element={<Placeholder title="進捗" />} />
           <Route path="/cards" element={<Placeholder title="分析カード" />} />
+          {DevExplore && <Route path="/dev/explore" element={<Suspense fallback={null}><DevExplore /></Suspense>} />}
           <Route path="*" element={<Toc />} />
         </Routes>
       </main>
