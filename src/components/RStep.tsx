@@ -11,7 +11,7 @@ import { QuizInput } from './CheckQuiz';
 
 const START_FAILED = 'R を起動できませんでした。上の「もう一度試す」を押してください。回線が細いときは、少し待ってから試すと動くことがあります。';
 
-type Props = { work: RWork; onDone: (answer: number | string | null) => void; onFigure?: (png: string) => void };
+type Props = { work: RWork; onDone: (answer: number | string | null) => void; onFigure?: (png: string) => void | boolean };
 
 /** 結果の図（ImageBitmap）を PNG の data URL にする */
 function toPng(image: ImageBitmap): string {
@@ -129,7 +129,7 @@ export default function RStep({ work, onDone, onFigure }: Props) {
       <OutputPane run={attempt?.run} />
       {work.saveFigure && onFigure && images.length > 0 && (
         <div className="actions">
-          <button type="button" className="btn" onClick={() => { onFigure(toPng(images[images.length - 1])); setSaved(true); }}>図を保存</button>
+          <button type="button" className="btn" onClick={() => { setSaved(onFigure(toPng(images[images.length - 1])) !== false); }}>図を保存</button>
           {saved && <span role="status" className="explore-note">図を保存しました。</span>}
         </div>
       )}

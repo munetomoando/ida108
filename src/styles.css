@@ -525,16 +525,16 @@ main { min-height: 70vh; }
 .step-star { font-size: 13px; vertical-align: 6px; }
 
 /* ステップ画面：6段を上から順に */
-.gt-flow { max-width: 860px; margin: 0 auto; }
-.gt-stage { margin: 0 0 28px; }
-.gt-stage-h { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 900; margin: 30px 0 10px; }
-.gt-stage-1 > .prose, .gt-stage-3 > div > .prose:first-child { max-width: 72ch; }
-.gt-stage-1 .how-no { background: #2747d6; color: #fff; }
-.gt-stage-2 .how-no { background: var(--coral); color: #1d2140; }
-.gt-stage-3 .how-no { background: var(--yellow); color: #1d2140; }
-.gt-stage-4 .how-no { background: #2747d6; color: #fff; }
-.gt-stage-5 .how-no { background: var(--coral); color: #1d2140; }
-.gt-stage-6 .how-no { background: var(--pass-fill); color: #1d2140; }
+.step-flow { max-width: 860px; margin: 0 auto; }
+.step-stage { margin: 0 0 28px; }
+.step-stage-h { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 900; margin: 30px 0 10px; }
+.step-stage-1 > .prose, .step-stage-3 > div > .prose:first-child { max-width: 72ch; }
+.step-stage-1 .how-no { background: #2747d6; color: #fff; }
+.step-stage-2 .how-no { background: var(--coral); color: #1d2140; }
+.step-stage-3 .how-no { background: var(--yellow); color: #1d2140; }
+.step-stage-4 .how-no { background: #2747d6; color: #fff; }
+.step-stage-5 .how-no { background: var(--coral); color: #1d2140; }
+.step-stage-6 .how-no { background: var(--pass-fill); color: #1d2140; }
 .decide-prompt { font-size: 16px !important; line-height: 1.6; }
 .exercise.decide.is-answered { box-shadow: 5px 5px 0 var(--accent); }
 .decide-mark { background: var(--accent); color: var(--accent-ink); border-color: var(--line); flex: none; }
@@ -557,16 +557,16 @@ main { min-height: 70vh; }
 @media (max-width: 600px) { .wo-field { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 
 /* 命名 */
-.gt-name {
+.step-name {
   background: var(--accent-soft); border: var(--border); border-radius: var(--r-lg);
   padding: 16px 20px; box-shadow: var(--pop-shadow);
 }
-.gt-name-lead { margin: 0; color: var(--muted); font-size: 14px; }
-.gt-term { margin: 4px 0 6px; font: 900 26px/1.4 var(--font-head); }
-.gt-en { margin-left: 12px; font: 500 15px/1.4 var(--sans); color: var(--muted); }
-.gt-name .prose { max-width: none; }
-.gt-example { margin-top: 10px; padding: 8px 12px; background: var(--surface); border-radius: var(--r-sm); font-size: 15px; }
-.gt-example-label {
+.step-name-lead { margin: 0; color: var(--muted); font-size: 14px; }
+.step-term { margin: 4px 0 6px; font: 900 26px/1.4 var(--font-head); }
+.step-en { margin-left: 12px; font: 500 15px/1.4 var(--sans); color: var(--muted); }
+.step-name .prose { max-width: none; }
+.step-job { margin-top: 10px; padding: 8px 12px; background: var(--surface); border-radius: var(--r-sm); font-size: 15px; }
+.step-job-label {
   display: inline-block; margin-right: 8px; padding: 0 10px; border-radius: 999px;
   background: var(--yellow); color: #1d2140; border: 2px solid #1d2140; font: 700 12px/1.7 var(--font-head);
 }
@@ -640,3 +640,13 @@ main { min-height: 70vh; }
 .raw-error code { background: transparent; padding: 0; }
 .rstep-quiz { padding: 10px 14px; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--accent-soft); }
 .rstep-quiz > strong { font-family: var(--font-head); }
+
+/* ステップ画面の追加分 */
+.request-from { margin: 0 0 4px; font-size: 14px; }
+.fiction-note { margin: 8px 0 0; padding: 6px 12px; border-left: 4px solid var(--pending); color: var(--muted); font-size: 13px; }
+.predict-compare { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+.predict-compare li { padding: 8px 12px; background: var(--accent-soft); border-radius: var(--r-sm); }
+.figure-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.figure-item { background: var(--surface); border: var(--border); border-radius: var(--r-md); padding: 10px; }
+.figure-item img { display: block; width: 100%; height: auto; background: #fff; }
+.figure-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }

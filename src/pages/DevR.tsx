@@ -55,7 +55,7 @@ export default function DevR() {
   const work = useMemo(() => (params.get('quiz') === 'choice' ? CHOICE_FIXTURE : FIXTURE), [params]);
   const [done, setDone] = useState(false);
   return (
-    <div className="gt-flow">
+    <div className="step-flow">
       <h1>開発用：R のステップの部品</h1>
       {done && <p className="explore-note" data-testid="dev-done">onDone が呼ばれました。</p>}
       <RStep

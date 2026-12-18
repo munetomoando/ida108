@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const firstCell = (page: import('@playwright/test').Page) => page.locator('.data-table tbody tr:first-child td').first();
 
 test('並べ替えの段を変えると表の1行目が変わり、goal に一致すると「できました」が出る', async ({ page }) => {
-  await page.goto('/#/dev/explore');
+  await page.goto('./#/dev/explore');
   await expect(page.getByTestId('row-count')).toContainText('全 100 行');
   await expect(page.locator('.data-table tbody tr')).toHaveCount(50);
   const before = await firstCell(page).innerText();
@@ -29,7 +29,7 @@ test('並べ替えの段を変えると表の1行目が変わり、goal に一�
 
 test('幅 390px で表が横にスクロールでき、ページ全体ははみ出さない', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('/#/dev/explore');
+  await page.goto('./#/dev/explore');
   const box = page.locator('.data-table-scroll');
   await expect(box).toBeVisible();
   const m = await page.evaluate(() => {

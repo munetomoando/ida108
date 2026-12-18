@@ -22,7 +22,7 @@ export function loadData(file: string): Promise<Row[]> {
   return p;
 }
 
-type Props = { work: ExploreWork; onDone: (answer: Cell) => void; onFigure?: (svg: string) => void };
+type Props = { work: ExploreWork; onDone: (answer: Cell) => void; onFigure?: (svg: string) => void | boolean };
 
 export default function Explore({ work, onDone, onFigure }: Props) {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -77,8 +77,7 @@ export default function Explore({ work, onDone, onFigure }: Props) {
     const svg = svgRef.current;
     if (!svg || !onFigure) return;
     const css = getComputedStyle(svg);
-    onFigure(inlineCssVars(new XMLSerializer().serializeToString(svg), (n) => css.getPropertyValue(n).trim()));
-    setSaved(true);
+    setSaved(onFigure(inlineCssVars(new XMLSerializer().serializeToString(svg), (n) => css.getPropertyValue(n).trim())) !== false);
   };
 
   if (error) return <div className="feedback feedback-error" role="alert"><strong>データを読み込めませんでした。</strong>{error}</div>;

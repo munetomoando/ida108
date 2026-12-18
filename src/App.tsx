@@ -1,7 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { HashRouter, NavLink, Route, Routes } from 'react-router-dom';
 import Toc from './pages/Toc';
-import Placeholder from './pages/Placeholder';
+import Step from './pages/Step';
+import Progress from './pages/Progress';
+import Cards from './pages/Cards';
 import { TOTAL_STEPS } from './content/loader';
 import { doneCount, useProgress } from './store/progress';
 
@@ -10,6 +12,7 @@ import { doneCount, useProgress } from './store/progress';
 const devPages = import.meta.env.DEV || import.meta.env.VITE_IDS108_DEV_PAGES === '1';
 const DevExplore = devPages ? lazy(() => import('./pages/DevExplore')) : null;
 const DevR = devPages ? lazy(() => import('./pages/DevR')) : null;
+const DevStep = devPages ? lazy(() => import('./pages/DevStep')) : null;
 
 // GitHub Pages ではサーバー側の書き換えができないため、ハッシュ方式のルーティングを使う（#/step/011）
 export default function App() {
@@ -31,11 +34,12 @@ export default function App() {
       <main id="main">
         <Routes>
           <Route path="/" element={<Toc />} />
-          <Route path="/step/:id" element={<Placeholder title="ステップ" />} />
-          <Route path="/progress" element={<Placeholder title="進捗" />} />
-          <Route path="/cards" element={<Placeholder title="分析カード" />} />
+          <Route path="/step/:id" element={<Step />} />
+          <Route path="/progress" element={<Progress />} />
+          <Route path="/cards" element={<Cards />} />
           {DevExplore && <Route path="/dev/explore" element={<Suspense fallback={null}><DevExplore /></Suspense>} />}
           {DevR && <Route path="/dev/r" element={<Suspense fallback={null}><DevR /></Suspense>} />}
+          {DevStep && <Route path="/dev/step/:fixture" element={<Suspense fallback={null}><DevStep /></Suspense>} />}
           <Route path="*" element={<Toc />} />
         </Routes>
       </main>

@@ -14,7 +14,7 @@ export const FIXTURE: ExploreWork = {
 
 export default function DevExplore() {
   return (
-    <div className="gt-flow">
+    <div className="step-flow">
       <h1>開発用：画面の操作の部品</h1>
       <p>目標：売上（sales_yen）の大きい順に並べる。</p>
       <Explore work={FIXTURE} onDone={(a) => { (window as unknown as { __answer?: unknown }).__answer = a; }} onFigure={() => {}} />
