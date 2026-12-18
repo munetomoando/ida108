@@ -45,7 +45,10 @@ must_fail <- list(
   "072" = list(c('slot == "朝便"', 'slot == "昼"'), c('slot == "朝便"', 'slot != "朝便"'), c('slot == "朝便"', 'slot == "夜便"')),
   "077" = list(c("t.test(sales_yen ~ group", "t.test(clicked ~ group"), c("t.test(sales_yen ~ group", "t.test(visits ~ age_group"),
                c("t.test(sales_yen ~ group", "t.test(visit ~ group")),
-  "079" = list(c("margin <- 0.3", "margin <- 40"), c("margin <- 0.3", "margin <- 0.04"), c("margin <- 0.3", "margin <- 0.34"))
+  "079" = list(c("margin <- 0.3", "margin <- 40"), c("margin <- 0.3", "margin <- 0.04"), c("margin <- 0.3", "margin <- 0.34")),
+  "086" = list(c('"2025-04-01"', '"2025-05-01"'), c('"2025-04-01"', '"2025-06-02"'), c('"2025-04-01"', '"2024-06-01"')),
+  "087" = list(c("drop <- 0.092", "drop <- 0.88"), c("drop <- 0.092", "drop <- 8.8"), c("drop <- 0.092", "drop <- -0.088"),
+               c("drop <- 0.092", "drop <- 0.08"))
 )
 must_pass <- list(
   "062" = list(c("geom_col()", "geom_col(aes(fill = shift))")),
@@ -54,7 +57,9 @@ must_pass <- list(
   "071" = list(c("group_by(rain)", "group_by(rain, carrier, slot)")),
   "072" = list(c('slot == "朝便"', "slot == '昼便'"), c('slot == "朝便"', '"昼便" == slot')),
   "077" = list(c("t.test(sales_yen ~ group", "t.test(visits~group")),
-  "079" = list(c("margin <- 0.3", "margin <- 0.40"), c("margin <- 0.3", "margin <- 4 / 10"))
+  "079" = list(c("margin <- 0.3", "margin <- 0.40"), c("margin <- 0.3", "margin <- 4 / 10")),
+  "086" = list(c('"2025-04-01"', '"2025-6-1"'), c('"2025-04-01"', '"2025/06/01"')),
+  "087" = list(c("drop <- 0.092", "drop <- 0.0880"), c("drop <- 0.092", "drop <- 88 / 1000"))
 )
 
 failures <- character()
