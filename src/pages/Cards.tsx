@@ -4,6 +4,7 @@ import { weeks } from '../content/loader';
 import { useProgress } from '../store/progress';
 import { deleteFigure, listFigures, subscribeFigures } from '../store/figures';
 import type { Figure } from '../store/figures';
+import { isSharedFigure } from '../store/share';
 
 // listFigures は呼ぶたびに新しい配列を返すので、保存内容が変わったときだけ取り直す
 let cache: { list: Figure[] } | null = null;
@@ -57,6 +58,7 @@ export default function Cards() {
               <img src={src(f)} alt={f.title} />
               <div className="figure-meta">
                 <strong>{f.title}</strong>
+                {isSharedFigure(f.id) && <span className="tag tag-local">持ち寄り</span>}
                 <span className="muted">{f.savedAt.slice(0, 10)}</span>
                 <button type="button" className="btn btn-quiet" onClick={() => deleteFigure(f.id)}>この図を消す</button>
               </div>

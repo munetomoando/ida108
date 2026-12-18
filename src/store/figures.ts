@@ -30,6 +30,8 @@ export function subscribeFigures(l: () => void) {
   return () => listeners.delete(l);
 }
 const notify = () => listeners.forEach((l) => l());
+/** 図の保存内容を別の場所（持ち寄りの読み込み）で書き換えたときに、画面へ知らせる */
+export const notifyFigures = notify;
 
 export function listFigures(): Figure[] {
   return read();

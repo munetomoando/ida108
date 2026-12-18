@@ -4,6 +4,7 @@ import Toc from './pages/Toc';
 import Step from './pages/Step';
 import Progress from './pages/Progress';
 import Cards from './pages/Cards';
+import Proposal from './pages/Proposal';
 import { TOTAL_STEPS } from './content/loader';
 import { doneCount, useProgress } from './store/progress';
 
@@ -29,6 +30,7 @@ export default function App() {
           <NavLink to="/" end>目次</NavLink>
           <NavLink to="/progress">進捗 {doneCount(p)}/{TOTAL_STEPS}</NavLink>
           <NavLink to="/cards">分析カード</NavLink>
+          <NavLink to="/proposal">提案1枚</NavLink>
         </nav>
       </header>
       <main id="main">
@@ -37,6 +39,7 @@ export default function App() {
           <Route path="/step/:id" element={<Step />} />
           <Route path="/progress" element={<Progress />} />
           <Route path="/cards" element={<Cards />} />
+          <Route path="/proposal" element={<Proposal />} />
           {DevExplore && <Route path="/dev/explore" element={<Suspense fallback={null}><DevExplore /></Suspense>} />}
           {DevR && <Route path="/dev/r" element={<Suspense fallback={null}><DevR /></Suspense>} />}
           {DevStep && <Route path="/dev/step/:fixture" element={<Suspense fallback={null}><DevStep /></Suspense>} />}

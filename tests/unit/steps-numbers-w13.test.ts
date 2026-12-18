@@ -208,6 +208,9 @@ describe('104 読み直しと分析カード', () => {
     expect(W('099').code).toContain('2週間の1人あたりの購入金額は、広告ありの群が約173円多い');
     expect(s.request.text).toContain('題「2週間の1人あたりの購入金額は、広告ありの群が約173円多い」');
   });
+  it('種明かしから「提案1枚」の画面（#/proposal）へ案内する', () => {
+    expect(s.reveal).toContain('[「提案1枚」の画面](#/proposal)');
+  });
   it('分析カード', () => {
     expect(s.card).toBe('提案は、結論・根拠の図・数字・打ち手・注意点の順に、1枚にまとめる。');
     expect(s.card).toBe(catalog.weeks.find((w) => w.id === 13)!.card);
