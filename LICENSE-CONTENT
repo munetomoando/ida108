@@ -1,0 +1,13 @@
+データ分析入門 108ステップ（ida108）の本文のライセンス
+
+Copyright (c) 2026 安藤至大（Munetomo Ando）
+
+1. クリエイティブ・コモンズ 表示 4.0 国際（CC BY 4.0）
+   https://creativecommons.org/licenses/by/4.0/legalcode.ja
+   次のものは CC BY 4.0 で提供します。利用するときは、著者名（安藤至大）、
+   作品名（データ分析入門 108ステップ）、ライセンス、変更の有無を表示してください。
+   - content/（各ステップの本文・課題・確認問題・週の構成）
+   - docs/（設計書・計画）
+
+2. プログラム
+   上記以外のプログラム（src/, scripts/, tests/ など）は MIT ライセンスです（LICENSE を参照）。

@@ -1,0 +1,82 @@
+{
+  "id": "086",
+  "week": 11,
+  "title": "出店日を1か所変えて、6月に出店された2店でも確かめる",
+  "request": {
+    "from": "経営企画部の課長",
+    "text": "課長が言いました。「約9.2%は、4月に出店された2店だけの結果だ。6月1日に出店された横浜駅西口店（S08）と船橋夏見店（S19）でも、同じくらい減っているだろうか。」\n\n下のコードは、ステップ84と同じです。出店日（open）を変えると、near に入る店と、前後90日の期間が変わります。比べる相手は、ステップ84と同じく、出店の一覧のどの店でもない16店です。4月に出店された S03・S12 も、相手には入りません。S03・S12 は、6月1日の前90日（3〜5月）の途中の4月1日から、出店の影響を受けているからです。"
+  },
+  "predict": [
+    {
+      "id": "p1",
+      "type": "choice",
+      "prompt": "6月1日に出店された2店の、前後の来店客数の変化はどうなると思いますか。",
+      "options": [
+        "4月の2店と同じくらい（約7%）減る",
+        "4月の2店より小さい減り方になる",
+        "4月の2店より大きく減る"
+      ]
+    }
+  ],
+  "work": {
+    "type": "r",
+    "data": [
+      "visitors.csv",
+      "competitors.csv"
+    ],
+    "setup": "suppressPackageStartupMessages(library(dplyr))\noptions(dplyr.summarise.inform = FALSE)",
+    "code": "v <- read.csv(\"data/visitors.csv\")\ncomp <- read.csv(\"data/competitors.csv\")\nopen <- as.Date(\"2025-04-01\")                                  # 出店日\nnear <- comp$near_store_id[as.Date(comp$open_date) == open]    # この日に近くに出店された店\n\nresult <- v |>\n  mutate(date = as.Date(date)) |>\n  filter(date >= open - 90, date < open + 90) |>\n  mutate(group = ifelse(store_id %in% near, \"出店あり\", \"出店なし\")) |>\n  filter(group == \"出店あり\" | !(store_id %in% comp$near_store_id)) |>\n  group_by(group) |>\n  summarise(stores = n_distinct(store_id),\n            before = mean(visitors[date < open]),\n            after = mean(visitors[date >= open]),\n            change = after / before - 1)\n\nresult\n\nresult |>\n  summarise(diff = change[group == \"出店あり\"] - change[group == \"出店なし\"])\n",
+    "quiz": {
+      "kind": "edit",
+      "question": "出店日を6月1日に書き換えて「実行」で表を確かめ、「答え合わせ」を押してください。",
+      "solution": "v <- read.csv(\"data/visitors.csv\")\ncomp <- read.csv(\"data/competitors.csv\")\nopen <- as.Date(\"2025-06-01\")                                  # 出店日\nnear <- comp$near_store_id[as.Date(comp$open_date) == open]    # この日に近くに出店された店\n\nresult <- v |>\n  mutate(date = as.Date(date)) |>\n  filter(date >= open - 90, date < open + 90) |>\n  mutate(group = ifelse(store_id %in% near, \"出店あり\", \"出店なし\")) |>\n  filter(group == \"出店あり\" | !(store_id %in% comp$near_store_id)) |>\n  group_by(group) |>\n  summarise(stores = n_distinct(store_id),\n            before = mean(visitors[date < open]),\n            after = mean(visitors[date >= open]),\n            change = after / before - 1)\n\nresult\n\nresult |>\n  summarise(diff = change[group == \"出店あり\"] - change[group == \"出店なし\"])\n",
+      "check": "expect_df_equal(.value, .sol_value)",
+      "hints": [
+        "出店日を決めているのは `open <- as.Date(\"2025-04-01\")` の行です。",
+        "`\"2025-04-01\"` を `\"2025-06-01\"` に変えます。"
+      ]
+    }
+  },
+  "result": "ステップ84のコードのまま実行すると、4月の2店の結果（diff は −0.0922）が出ます。\n\n出店日を6月1日に書き換えると、出店ありは S08・S19 の2店で、before（3月3日〜5月31日）が 910.、after（6月1日〜8月29日）が 890.、change は −0.0218（約2.2%減）でした。出店なしの16店は 840. から 895. で、change は 0.0664（約6.6%増）です。diff は −0.0883（約8.8%）でした。",
+  "reveal": "6月の2店の前後の変化は約2.2%減で、4月の2店の約7.1%減よりずっと小さく見えます。前後の比較だけなら、「6月の2店はあまり影響を受けなかった」と言いたくなります。しかし、3〜5月から6〜8月は、出店がなくても来店客数が約6.6%増える時期でした。その分を差し引くと、−2.2% − (+6.6%) ＝ −8.8%で、4月の2店の約9.2%と近い値になりました。\n\n季節の動きが大きい時期ほど、前後の比較だけでは見誤り方も大きくなります。出店日の違う2組で、同じくらいの減り方が出たことで、約9%という見積もりは、少し確かになりました。\n\n比べる相手から S03・S12 を除いたのは、その2店が、6月1日の前90日の途中（4月1日）から出店の影響を受けているからです。作り手が S03・S12 も相手に入れて計算すると、出店なしの18店の増え方は約6.4%になり、diff は約8.6%と、減り方を少し小さく見誤りました。S03・S12 は、3月にはまだ影響がなく、4月からは減った状態が続いているので、3〜5月から6〜8月への増え方が、出店がなかったときより小さく出ます。それが、相手の増え方を引き下げたのです。",
+  "name": null,
+  "check": [
+    {
+      "question": "6月の2店の前後の変化（約2.2%減）が、4月の2店（約7.1%減）より小さかったのはなぜだと考えられますか。",
+      "options": [
+        {
+          "text": "3〜5月から6〜8月は、出店がなくても客数が約6.6%増える時期で、その増えた分が減りを隠していたから",
+          "correct": true,
+          "why": "季節の動きを差し引くと、減り方は約8.8%で、4月の2店と近くなりました。"
+        },
+        {
+          "text": "6月の2店は、ドラッグみどりの影響をあまり受けなかったから",
+          "why": "季節の動きを差し引くと約8.8%減っていて、4月の2店と同じくらいの影響を受けていました。"
+        },
+        {
+          "text": "6月の2店は、もともと客数が多い店だから",
+          "why": "客数の大きさではなく、比べた時期の季節の動きの違いです。"
+        }
+      ]
+    },
+    {
+      "question": "6月1日の出店を調べるとき、比べる相手に S03・S12 を入れないのはなぜですか。",
+      "options": [
+        {
+          "text": "6月1日の前90日（3〜5月）の途中から、S03・S12 も出店の影響を受けていて、出店がなかったときの見本にならないから",
+          "correct": true,
+          "why": "影響を受けた店を相手に入れると、相手の変化に出店の影響が混ざります。"
+        },
+        {
+          "text": "S03・S12 は6月には営業していなかったから",
+          "why": "S03・S12 は営業を続けています。近くに4月1日から競合があるので、見本として使えないのです。"
+        },
+        {
+          "text": "S03・S12 は住宅地と郊外の店だから",
+          "why": "立地ではなく、比べる時期に出店の影響を受けているかどうかで決めます。"
+        }
+      ]
+    }
+  ],
+  "card": null
+}

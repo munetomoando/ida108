@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="author" content="安藤至大">
+<title>ida108 データの根拠（Open24H の合成データ）</title>
+<style>
+  body { font-family: "Noto Sans JP", sans-serif; background: #fffcf5; color: #1d2140; max-width: 52em; margin: 2em auto; padding: 0 1em; line-height: 1.85; }
+  h1, h2, h3 { font-family: "Zen Maru Gothic", sans-serif; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+  th, td { border: 1px solid #1d2140; padding: .4em .6em; vertical-align: top; text-align: left; }
+  th { background: #fff3cf; }
+  code { background: #eef1fd; padding: 0 .3em; border-radius: 4px; }
+  pre { background: #eef1fd; padding: .8em 1em; border-radius: 6px; overflow-x: auto; line-height: 1.5; }
+  .call { color: #4a4f6a; font-size: .92em; }
+</style>
+</head>
+<body>
+<h1>ida108 データの根拠</h1>
+<p>2026-12-18 · 安藤至大</p>
+<p>ida108 の教材で使う、架空のコンビニチェーン「Open24H」のデータについて、作り方・列の意味・仮定の値と出典をまとめる。Open24H と取引先・競合は架空の会社で、売上などの社内のデータは教材用に作ったものである。本物の公開データは、気象・祝日・最低賃金（第7回）・市区町村別の人口（第12回）の4つだけである。</p>
+<p class="call">「事実」は出典のある数値、「仮定（出典なし）」は出典のない設定で、理由を添えた。出典の取得日は、とくに断らない限りすべて 2026-12-18（作り手が実際にページを開いた日）。DA101 から引き継いだ仮定は、DA101 の設計書（<code>DA101/docs/20261027入門アプリ設計書.html</code>）の付録A・B.3 にも根拠がある。</p>
+
+<h2>1. ファイルと作り方</h2>
+<table>
+  <tr><th>ファイル</th><th>中身</th><th>使う回</th></tr>
+  <tr><td><code>public/data/stores.csv</code></td><td>Open24H の20店の一覧</td><td>全回</td></tr>
+  <tr><td><code>public/data/daily_sales.csv</code></td><td>日×店×分類（8つ）の購入客数と売上。2024-01-01〜2025-12-31</td><td>1・3・4・11・12</td></tr>
+  <tr><td><code>public/data/items_daily.csv</code></td><td>日×店×品目（10品）の販売個数</td><td>1・2</td></tr>
+  <tr><td><code>public/data/visitors.csv</code></td><td>日×店の来店客数（daily_sales と同じ乱数から作り、どの分類の購入客数もその日の来店客数を超えない）</td><td>4・11・12</td></tr>
+  <tr><td><code>public/data/weather.csv</code></td><td>東京の日別の気象（DA101 の <code>weather_tokyo.csv</code> を写したもの。2023-01-01〜2026-09-30）</td><td>2・3</td></tr>
+  <tr><td><code>public/data/holidays.csv</code></td><td>祝日の一覧（DA101 の <code>holidays.csv</code> を写したもの）</td><td>生成に使う</td></tr>
+  <tr><td><code>public/data/sales_weather.csv</code></td><td>日×分類のチェーン全体（20店の合計）の購入客数・売上に、曜日・祝日とその日の東京の天気を並べた結合済みのファイル（daily_sales・weather・holidays から作る）</td><td>3</td></tr>
+  <tr><td><code>public/data/items_weather.csv</code></td><td>日×品目のチェーン全体の販売個数に、曜日・祝日と天気を並べた結合済みのファイル（items_daily・weather・holidays から作る）</td><td>2</td></tr>
+  <tr><td><code>public/data/receipts.csv</code></td><td>4店（駅前 S01・オフィス S04・住宅地 S06・郊外 S16）の 2025-10-06（月）〜10-12（日）のすべての会計。1行＝1回の会計で、12品それぞれ買ったら1</td><td>4・6</td></tr>
+  <tr><td><code>public/data/receipt_pairs.csv</code></td><td>receipts の12品から2品ずつ選んだ66組について、両方を買った会計の数などを数えた集計済みのファイル</td><td>6</td></tr>
+  <tr><td><code>public/data/survey.csv</code></td><td>お客さまアンケート800件（2025年11月）。好きな商品と意見は自由記述で、表記がゆれている</td><td>5</td></tr>
+  <tr><td><code>public/data/survey_coded.csv</code></td><td>survey に、表記をそろえた好きな商品（favorite_std）と、意見の話題（topic）の列を足したもの（画面の操作では文字を書き換えられないため、そろえた版を別に用意する）</td><td>5</td></tr>
+  <tr><td><code>public/data/shifts.csv</code></td><td>全20店の 2025-09-01〜11-30 のシフト。1行＝1人の1回の勤務。スタッフは番号（ST001〜ST340）だけ。勤務を始めた日（date）で数えて、同じ人が7日以上続けて勤務しない（深夜の勤務が翌日の0〜5時にかかる分は数えていない）</td><td>7</td></tr>
+  <tr><td><code>public/data/shifts_minwage.csv</code></td><td>shifts に、店の都県と、その日に効いている最低賃金（min_wage.csv）を並べた結合済みのファイル</td><td>7</td></tr>
+  <tr><td><code>public/data/min_wage.csv</code></td><td>都道府県別の地域別最低賃金（2002〜2026年度、47都道府県）。本物の公開データ（厚生労働省）</td><td>7</td></tr>
+  <tr><td><code>public/data/deliveries.csv</code></td><td>全20店の2025年の配送（1日3便）。配送会社（架空の3社）・遅れ・欠品</td><td>9</td></tr>
+  <tr><td><code>public/data/ad_test.csv</code></td><td>アプリ会員4万人のネット広告の A/B テスト（2025-11-04〜11-17）。広告あり・なしは無作為に割り当てた</td><td>10</td></tr>
+  <tr><td><code>public/data/competitors.csv</code></td><td>架空のドラッグストア「ドラッグみどり」の出店4件（truth.json の competitor.openings と同じ店・日付）</td><td>11</td></tr>
+  <tr><td><code>public/data/population.csv</code></td><td>1都3県の区市町村別の人口・世帯数（251区市町村、2026-01-01 現在）。本物の公開データ（総務省）</td><td>12</td></tr>
+  <tr><td><code>data-raw/truth.json</code></td><td>仕込んだ本当の効果（教員用。サイトには出さない）</td><td>テスト</td></tr>
+</table>
+<p>作り直す手順：ida108 のフォルダで <code>Rscript data-raw/make_all.R</code> → <code>Rscript tests/r/test_synth.R</code>（make_all.R は make_joined・make_receipts・make_survey・make_shifts・make_delivery・make_ads・make_competitor の各 .R も呼ぶ。それぞれ乱数の種を <code>20261218</code>＋1〜6 にしているので、足しても既存のファイルの値は変わらない）。公開データの2つは make_all.R では作り直さず、取り直すときだけ <code>Rscript data-raw/fetch_minwage.R</code>・<code>Rscript data-raw/fetch_population.R</code> を実行する（ネットが必要）。乱数の種は <code>20261218</code> に固定しているので、何度作っても同じ値になる（作り直して一致することを確かめた）。仮定の値はすべて <code>data-raw/params.R</code> にある。</p>
+<p><strong>単純化</strong>：20店は東京・神奈川・埼玉・千葉にあるが、天気は全店で気象庁の「東京」の値を使う。1都3県の日々の天気は大きくは違わないことと、教材で天気のファイルを1つにするための単純化である（作り手の判断）。</p>
+
+<h2>2. 列の説明</h2>
+<h3>stores.csv（20行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>store_id</code></td><td>店の番号（S01〜S20）</td></tr>
+  <tr><td><code>store_name</code></td><td>店名（「Open24H 新宿西口店」など。架空の店。地名は実在）</td></tr>
+  <tr><td><code>city</code></td><td>所在地の市区町村（「東京都新宿区」「神奈川県横浜市西区」のように都県名から書く）</td></tr>
+  <tr><td><code>area_type</code></td><td>立地の種類：駅前（6店）・オフィス（4店）・住宅地（6店）・郊外（4店）</td></tr>
+  <tr><td><code>open_date</code></td><td>開店日（2008〜2021年。すべて期間の前に開店している）</td></tr>
+  <tr><td><code>floor_m2</code></td><td>売場面積（㎡）。80〜185㎡</td></tr>
+</table>
+<h3>daily_sales.csv（731日×20店×8分類＝116,960行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>date</code></td><td>日付</td></tr>
+  <tr><td><code>store_id</code></td><td>店の番号（stores.csv とつなぐ）</td></tr>
+  <tr><td><code>category</code></td><td>分類：弁当・おにぎり・パン・飲料・アイス・菓子・酒・日用品</td></tr>
+  <tr><td><code>customers</code></td><td>その分類を買った客数（その日にその店で、その分類の商品を1つ以上買った客の数）。来店客数ではない。1人の客が複数の分類を買うので、分類について足した数は来店客数より多い。来店客数は visitors.csv を使う</td></tr>
+  <tr><td><code>sales_yen</code></td><td>その分類の売上（円、税込みの想定、整数）</td></tr>
+  <tr><td><code>promo</code></td><td>値引きセールの日なら1、それ以外は0（アイスの値引きの週だけ1）</td></tr>
+</table>
+<h3>visitors.csv（731日×20店＝14,620行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>date</code></td><td>日付</td></tr>
+  <tr><td><code>store_id</code></td><td>店の番号</td></tr>
+  <tr><td><code>visitors</code></td><td>来店客数（レジを通った客の数、整数）。daily_sales の各分類の customers はこれ以下になる</td></tr>
+</table>
+<h3>items_daily.csv（731日×20店×10品＝146,200行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>date</code></td><td>日付</td></tr>
+  <tr><td><code>store_id</code></td><td>店の番号</td></tr>
+  <tr><td><code>item</code></td><td>品目：ホットコーヒー・アイスコーヒー・おでん・中華まん・からあげ・アイスクリーム・麦茶・スポーツドリンク・冷やし中華・ビニール傘</td></tr>
+  <tr><td><code>qty</code></td><td>販売個数（コーヒーは杯数）</td></tr>
+</table>
+<h3>weather.csv</h3>
+<p>気象庁「過去の気象データ検索」の東京の日別値。列は <code>date, temp_mean, temp_max, temp_min, precip, humidity, wind_mean, gust_max, sunshine, snowfall, weather_day, weather_night</code>（平均・最高・最低気温℃、降水量mm、平均湿度%、平均風速・最大瞬間風速m/s、日照時間、降雪cm、昼・夜の天気概況）。2024〜2025年に欠けた値はない。</p>
+<h3>holidays.csv</h3>
+<p>内閣府「国民の祝日について」の一覧。列は <code>date, holiday_name</code>。</p>
+
+<h3>sales_weather.csv（731日×8分類＝5,848行）・items_weather.csv（731日×10品＝7,310行）</h3>
+<p>列は sales_weather が <code>date, weekday, holiday, category, customers, sales_yen, promo, temp_mean, temp_max, temp_min, precip</code>、items_weather が <code>date, weekday, holiday, item, qty, temp_mean, temp_max, temp_min, precip</code>。customers・sales_yen・qty は20店の合計、promo はその日に値引きがあれば1。weekday は「月」〜「日」、holiday は祝日・休日なら1。気温・降水量は weather.csv の東京の値。</p>
+<h3>receipts.csv（23,536行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>receipt_id</code></td><td>会計の番号（R000001〜。日・店・時刻の順）</td></tr>
+  <tr><td><code>date</code>・<code>store_id</code>・<code>hour</code></td><td>日付・店・時刻（0〜23時）。店と日ごとの会計の数は visitors.csv の来店客数と同じ</td></tr>
+  <tr><td><code>age_group</code>・<code>gender</code></td><td>客層（10代〜60代以上、男性・女性）。レジで店員が見た目で入れる「客層キー」を想定</td></tr>
+  <tr><td><code>bento</code> 〜 <code>dessert</code></td><td>12品を買ったら1、買わなければ0：bento＝弁当、onigiri＝おにぎり、bread＝パン、coffee＝コーヒー、tea＝お茶、soda＝炭酸飲料、beer＝ビール、otsumami＝おつまみ、karaage＝からあげ、sweets＝菓子、ice＝アイス、dessert＝デザート（列名を英字にしたのは R の <code>read.csv()</code> で確実に読むため）</td></tr>
+  <tr><td><code>n_items</code>・<code>total_yen</code></td><td>買った品目の数と合計金額（円。品目ごとの決まった値段の合計。1会計の平均は約430円）</td></tr>
+</table>
+<h3>receipt_pairs.csv（66行）</h3>
+<p>列は <code>item_a, item_b, both, n_a, n_b, receipts</code>。both は両方を買った会計の数、n_a・n_b はそれぞれを買った会計の数、receipts は会計の総数（23,536）。偶然の重なりを除く指標（リフト）は、画面の「列を作る」で <code>both * receipts / (n_a * n_b)</code> と計算できる（1なら偶然と同じ）。</p>
+<h3>survey.csv・survey_coded.csv（800行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>response_id</code>・<code>date</code>・<code>store_id</code>・<code>age_group</code></td><td>回答の番号（Q0001〜）・回答日（2025年11月）・店・年代</td></tr>
+  <tr><td><code>satisfaction</code></td><td>総合の満足度。1〜5で、5が最も満足、1が最も不満</td></tr>
+  <tr><td><code>favorite</code></td><td>好きな商品（自由記入）。同じ商品でも書き方がゆれる（からあげ・唐揚げ・から揚げ・カラアゲ・唐あげ・唐揚 など）</td></tr>
+  <tr><td><code>comment</code></td><td>意見（自由記述。空欄もある）。架空の文例から作った</td></tr>
+  <tr><td><code>favorite_std</code>（coded だけ）</td><td>表記をそろえた好きな商品（9種類）</td></tr>
+  <tr><td><code>topic</code>（coded だけ）</td><td>意見の話題：品ぞろえ・接客・レジの待ち時間・価格・清潔さ・特になし</td></tr>
+</table>
+<h3>shifts.csv・shifts_minwage.csv（11,578行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>date</code>・<code>store_id</code>・<code>staff_id</code></td><td>勤務を始めた日・店・スタッフの番号（ST001〜ST340。名前は持たない。店の番号 S01〜S20 と紛らわしくしないため ST とした）</td></tr>
+  <tr><td><code>shift</code>・<code>start_time</code>・<code>end_time</code></td><td>時間帯：朝 05:00〜11:00、昼 11:00〜17:00、夕 17:00〜23:00、深夜 23:00〜翌05:00</td></tr>
+  <tr><td><code>hours</code>・<code>night_hours</code></td><td>勤務時間（どれも6時間。6時間までは休憩を与える義務がない［S16］）と、そのうち深夜（22〜5時）の時間（夕1時間、深夜6時間）</td></tr>
+  <tr><td><code>hourly_wage_yen</code></td><td>時給（円）。深夜の割増は含まない</td></tr>
+  <tr><td><code>prefecture</code>・<code>min_wage_yen</code>（minwage だけ）</td><td>店の都県と、その日に効いている地域別最低賃金（min_wage.csv の発効日で決める）</td></tr>
+</table>
+<h3>min_wage.csv（47都道府県×25年度＝1,175行）</h3>
+<p>列は <code>prefecture, fiscal_year, min_wage_yen, effective_date, retrieved</code>。fiscal_year は改定した年度（西暦）、min_wage_yen は時間額（円）、effective_date は発効日、retrieved は取得日（2026-12-18）。1都3県の2025年度は、東京都1,226円（2025-10-03 発効）・神奈川県1,225円（10-04）・埼玉県1,141円（11-01）・千葉県1,140円（10-03）。</p>
+<h3>deliveries.csv（365日×20店×3便＝21,900行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>date</code>・<code>store_id</code>・<code>slot</code>・<code>scheduled_time</code></td><td>日付・店・便（朝便 06:00・昼便 13:00・夜便 21:00）と着く予定の時刻</td></tr>
+  <tr><td><code>carrier</code></td><td>配送会社（架空の3社：かぜまち運輸・そらいろ物流・みずなみ便）。どの店のどの便をどの会社が受け持つかは1年を通して同じ</td></tr>
+  <tr><td><code>delay_min</code></td><td>予定より遅れた時間（分。遅れなければ0）</td></tr>
+  <tr><td><code>stockout_items</code></td><td>その便で届くはずの商品のうち、欠品になった品目の数</td></tr>
+</table>
+<h3>ad_test.csv（40,000行）</h3>
+<table>
+  <tr><th>列</th><th>意味</th></tr>
+  <tr><td><code>member_id</code>・<code>age_group</code></td><td>アプリ会員の番号（M00001〜）と年代</td></tr>
+  <tr><td><code>group</code></td><td>広告あり・広告なし（くじで半分ずつ。2万人ずつ）</td></tr>
+  <tr><td><code>clicked</code></td><td>広告を1回以上クリックしたら1（広告なしの群は必ず0）</td></tr>
+  <tr><td><code>visits</code>・<code>sales_yen</code></td><td>配信した2週間（2025-11-04〜11-17）の来店回数と購入金額（円）</td></tr>
+</table>
+<h3>competitors.csv（4行）</h3>
+<p>列は <code>competitor_id, competitor_name, branch_name, near_store_id, city, open_date, distance_m</code>。near_store_id は近くの Open24H の店、distance_m はその店からの道のり（m。仮定）。店と出店日は S03・S12 が 2025-04-01、S08・S19 が 2025-06-01（売上を減らした make_sales.R の値と同じ。テストで truth.json と照合する）。</p>
+<h3>population.csv（251行）</h3>
+<p>列は <code>code, prefecture, municipality, city, population, households, pop_change_2025, as_of, retrieved</code>。1都3県のすべての区市町村。政令市（さいたま市・千葉市・横浜市・川崎市・相模原市）は区ごとの行だけを入れ、市の合計の行は除いた。Excel にある郡と島しょの小計の行（「北足立郡」「島しょ」など22行）も除いた（どちらも区市町村の行と二重に数えないため）。都県ごとの合計は Excel の都県の行と一致する（東京都14,077,553人・神奈川県9,194,723人・埼玉県7,368,548人・千葉県6,313,748人。テストで確かめる）。city は stores.csv と同じ「都県名＋市区町村名」で、全20店の city が含まれる。population・households は 2026-01-01 現在の住民基本台帳の人口・世帯数、pop_change_2025 は2025年1年間の人口の増減数、as_of は基準日、retrieved は取得日（2026-12-18）。</p>
+
+<h2>3. 仮定の値と出典</h2>
+<table>
+  <tr><th>設定</th><th>値</th><th>根拠</th></tr>
+  <tr><td>1店1日あたりの来店客数</td><td>平日の基準：駅前1150人・オフィス1000人・住宅地720人・郊外640人。期間の平均（土日・祝日を含む）で1店1日約835人</td><td>事実：全国のコンビニの全店ベースで、2024年4月は来店客数13億4169万人・5万5647店（1店1日約804人）、2024年9月は13億6813万人・5万5709店（約819人）、2025年7月は14億7113万人・5万5882店（約849人）［S2〜S6］。仮定（出典なし）：立地ごとの水準。都心の駅前が最も多く、郊外は少ないとした</td></tr>
+  <tr><td>立地ごとの曜日の差</td><td>オフィス：土0.55・日0.50・祝0.50（DA101 と同じ）。駅前：土0.85・日0.80。住宅地：土日祝1.05。郊外：土日祝1.10</td><td>事実：2020年に通勤が減ると「駅前店舗やオフィス立地の店舗で客数が激減」し、「住宅立地はしっかりと地元の利用があり数字は出せている」［S9］。仮定（出典なし）：倍率の大きさ</td></tr>
+  <tr><td>年末年始・お盆</td><td>年末年始（12/29〜1/3）：駅前0.60・オフィス0.35・住宅地0.85・郊外0.90。お盆の平日：駅前0.85・オフィス0.75・住宅地1.00・郊外1.05</td><td>オフィスは DA101 の値（DA101 付録A）。ほかは仮定（出典なし）：人が都心から住宅地・郊外へ移るとした</td></tr>
+  <tr><td>月ごとの客数</td><td>7月1.05・8月1.04・6月と9月1.02・2月0.98、ほかは1.00</td><td>事実：1店1日の来店客数は2024年4月約804人・12月約802人に対し、2025年7月約849人・8月約827人で、夏が4〜5%多い［S2〜S6］。仮定：6月・9月・2月の値</td></tr>
+  <tr><td>客単価と1店1日の売上</td><td>8分類の合計で1店1日約42万円、来店客1人あたり約500円</td><td>事実：全店の平均客単価は2024年9月714.4円、2025年8月747.3円［S3・S6］。商品別の構成比は日配食品35%・加工食品27〜29%・非食品31〜32%・サービス4〜5%［S2〜S6］。仮定：8分類は日配食品と加工食品に日用品を加えた範囲で、たばこ・サービスなどを含まないとし、客単価（約720〜750円）の約3分の2に合わせた</td></tr>
+  <tr><td>分類ごとの買う人の割合と金額</td><td>弁当 20%・650円、おにぎり 25%・300円、パン 15%・300円、飲料 40%・230円、菓子 18%・260円、酒 7%・600円、日用品 6%・500円、アイスは気温で変わる・250円</td><td>仮定（出典なし）：上の客単価に合うように置いた。立地による違い（オフィスは弁当1.2倍・酒0.6倍、住宅地は酒1.3倍・日用品1.2倍、駅前は飲料1.1倍、郊外は酒1.2倍）と、郊外の1人あたりの金額1.15倍（車でのまとめ買い）も仮定</td></tr>
+  <tr><td>アイスと気温</td><td>買う人の割合：2.2%＋最高気温が18℃を超えた1℃ごとに0.35%＋30℃を超えた1℃ごとに0.3%。月の平均で8月は2月の約4.2倍</td><td>事実：家計調査（二人以上の世帯、2017〜2019年平均）の「アイスクリーム・シャーベット」の支出は7月1,379円・8月1,442円に多く、2月は407円（約3.5倍）［S10］。仮定：コンビニの衝動買いは家庭の支出より気温に敏感として、やや強めにした</td></tr>
+  <tr><td>飲料と気温</td><td>最高気温が25℃を超えた1℃ごとに +1.2%</td><td>仮定（出典なし）。2024年9月は「残暑でアイスや飲料が好調」と報じられている［S3］</td></tr>
+  <tr><td>雨・雪・嵐</td><td>降水量1mmあたり −0.6%（下限 −30%）、降雪1cm以上 ×0.75、嵐の日 ×0.70。日用品は降水量5mm以上で1.3倍</td><td>DA101 の値をそのまま使う（DA101 付録A。日本気象協会「降水量と消費金額」など）。日本気象協会のページは 2026-12-18 に開いたところメンテナンス中で、今回は確かめられなかった。日用品の値は仮定（出典なし）</td></tr>
+  <tr><td>ホットコーヒー・アイスコーヒー・おでん</td><td>DA101 の式（体感気温22℃の折れ線、14℃の折れ線、最低気温18℃）をそのまま使い、客数に比例させる</td><td>事実：ホットのコーヒー飲料の販売数は「22℃を下回るまではほぼゼロで、気温の低下に伴い増加」（気象庁、東京都の2014年4月〜2017年3月）［S8］。その他は DA101 付録A</td></tr>
+  <tr><td>中華まん・からあげ・麦茶・スポーツドリンク・冷やし中華・ビニール傘</td><td>中華まんはおでんと同じ形（最低気温18℃）。からあげは客1人あたり0.045個で一定。麦茶は最高気温20℃、スポーツドリンクは25℃、冷やし中華は22℃（4〜9月だけ）から増える。傘は降水量に比例</td><td>仮定（出典なし）。第1・2回で「天気で売れ方が違う品目」と「天気に関係なく売れる品目」を見比べるために置いた</td></tr>
+  <tr><td>売場面積</td><td>80〜185㎡（平均約120㎡）。駅前は狭く、郊外は広い</td><td>事実：広島県の平成16年商業統計で、コンビニエンスストア830事業所の売場面積は91,464㎡（1店あたり約110㎡）［S11］。仮定：立地ごとの差</td></tr>
+  <tr><td>店ごとの差</td><td>同じ立地の中で客数に対数で標準偏差0.12の差（立地ごとに平均1にそろえる）</td><td>仮定（出典なし）。立地の差（第12回）を崩さないように平均をそろえた</td></tr>
+  <tr><td>日々のばらつき</td><td>来店客数に対数で±3%、購入客数は負の二項分布（size＝200）、1人あたりの金額に対数で±5%</td><td>仮定（出典なし）。DA101 と同じ考え方</td></tr>
+  <tr><td>年の伸び</td><td>年1.5%</td><td>DA101 の値（仮定）</td></tr>
+  <tr><td>時刻ごとの客数（receipts・shifts）</td><td>駅前は朝7〜8時と夕方18時、オフィスは昼12時（全体の約12%）と朝8時、住宅地は夕方17〜18時、郊外は昼と夕方に多い。深夜は少ない（params.R の <code>hours_by_area</code>）</td><td>仮定（出典なし）。第1部の立地の仮定（オフィスは通勤客、住宅地は地元の客）に合わせた</td></tr>
+  <tr><td>客層（receipts）</td><td>オフィスは20〜50代が多く、住宅地は60代以上が28%。男性の割合は郊外62%・オフィス58%・駅前56%・住宅地46%</td><td>仮定（出典なし）</td></tr>
+  <tr><td>レシートの範囲（receipts）</td><td>12品だけを扱う。1会計の平均は約426円（4店・1週間の合計1,003万円）</td><td>作り手の判断：receipts は第4・6回で「いつ・誰が・何と一緒に」を見るための別の作り方のデータで、daily_sales の8分類とは品目の範囲と分け方が違う（たとえば日用品を含まない）。そのため、同じ4店・同じ週の daily_sales の売上（1,191万円、来店客1人あたり約506円）とも、上の行の来店客1人あたり約500円や JFA の客単価（約720〜750円）とも一致しない。2つのファイルの金額を足し合わせたり比べたりしない</td></tr>
+  <tr><td>品目の買われ方（receipts）</td><td>買う確率の基準：お茶35%・おにぎり20%・菓子14%・弁当12%・コーヒー10%など。朝はパン・コーヒー、昼は弁当、夕方と深夜はビール・おつまみが増える。客ごとの「買う量」の差（対数で標準偏差0.45）を全品目にかける</td><td>仮定（出典なし）。10代にはビールを売らない（二十歳未満の者の飲用と知って酒類を販売してはならず、販売者は年齢を確認する［S17］）</td></tr>
+  <tr><td>仕込んだ併売（receipts）</td><td>ビールを買った客の45%がおつまみも買い、パンを買った客の35%がコーヒーも買う（偶然の重なりに上乗せ）</td><td>仮定（出典なし。作り手の判断）：第6回で「回数の多い組」と「偶然より多い組」の違いを体験させるため</td></tr>
+  <tr><td>アンケート（survey）</td><td>好きな商品：からあげ22%・おにぎり17%・コーヒー13%・弁当12%など。からあげは6通り、おにぎりは3通りの書き方に分かれる。意見の話題：品ぞろえ25%・接客20%・レジの待ち時間18%・価格15%・特になし12%・清潔さ10%。レジの待ち時間の回答は満足度が低い（平均約2.4）</td><td>仮定（出典なし。作り手の判断）：第5回で「表記をそろえないと1位を見誤る」体験をさせるため</td></tr>
+  <tr><td>シフトの人数と時給（shifts）</td><td>入る人数＝その時間帯の1時間あたりの客数の見込み÷25人（1人以上、控えを1人残す）。同じ人は、勤務を始めた日（date）で数えて7日以上続けて勤務しない（いちばん長い連続勤務は6日）。時給＝その日の最低賃金＋30円＋経験の上乗せ（0〜100円）を10円単位に切り上げ。最低賃金の発効日に上がる</td><td>事実：最低賃金の額と発効日［S15］。深夜（午後10時〜午前5時）の労働には通常の賃金の2割5分以上の割増賃金を払う［S16］。毎週少なくとも1回の休日を与える［S16］ので、date で数えて7日続けて勤務させないとした。ただし深夜の勤務（23:00〜翌5:00）は翌日の0〜5時にもかかり、その分を勤務した日に入れると7日以上続けて勤務がかかる人がいる。このデータは、法律上の休日（35条）を満たすことまでは確かめていない（教材 049 でもその限りを書いている）。仮定（出典なし）：人数の目安と上乗せの幅</td></tr>
+  <tr><td>配送の遅れ（deliveries）</td><td>ふだんは22%の便が平均9分遅れる（指数分布）。降水量10mm以上の日は遅れる便が15ポイント増える。朝便のそらいろ物流だけ55%の便が平均32分遅れる。欠品の品目数はポアソン分布で、平均0.4＋遅れ1分ごとに0.05</td><td>仮定（出典なし。作り手の判断）：第9回で「便と会社に分けて集計すると原因の見当がつく」体験をさせるため。そらいろ物流は朝便を10店受け持つ（昼便・夜便は4店ずつ）ので、会社だけで集計しても遅く見える</td></tr>
+  <tr><td>広告の効果（ad_test）</td><td>広告を見せると来店の傾向が1割増える（売上の期待値も1割増える）。来店回数は2週間で平均3回（会員ごとに対数正規、標準偏差0.5）、1回の金額は平均650円。クリックの確率は、もともとよく来る会員ほど高い（広告ありの群の約10%がクリック）</td><td>事実：実際のネット広告の効果は小さく、ばらつきが大きいため、大規模な実験でも測るのが難しい［S18］。仮定：教材では A/B の比較で取り出せるように、効果を1割と大きめにした</td></tr>
+</table>
+
+<h2>4. 仕込んだ効果（truth.json）</h2>
+<table>
+  <tr><th>項目</th><th>値</th><th>仕込み方と根拠</th><th>教材の比べ方で取り出した値（テスト）</th></tr>
+  <tr><td><code>promo_lift</code>（第3回）</td><td>0.20（売上が2割増える）</td><td>アイスの2割引きの週は、全20店でアイスを買う人が2割増える。根拠：価格弾力性のメタ分析の平均は −2.62（Bijmolt, Van Heerde and Pieters 2005。Sethuraman, Tellis and Briesch 2011 が「–2.62」と引用）［S7］。2割引きなら個数は約52%増え、売上は 0.8×1.52≒1.22 倍になる。教材では切りのよい0.20とした（仮定）</td><td>同じ月の中で最高気温を1℃刻みでそろえて比べると 0.196（±20%の範囲 0.16〜0.24 に入る。乱数の種を1〜5に変えても 0.192〜0.211）。最高気温の1℃刻みだけでそろえると 0.222（種1〜5で 0.216〜0.235）と上に偏る</td></tr>
+  <tr><td><code>promo_confound</code>（第3回）</td><td>0.360</td><td>値引きの週は、6〜9月の週のうち「前の週より最高気温の平均が大きく上がった週」から1年に4週選んだ（2024年 6/10・7/1・7/22・9/9、2025年 6/2・6/16・7/21・8/18。いずれも月曜始まり）。値引きがなくても、値引きの週の売上は前の週より期待値で36%多い（作り手の判断：前後比較の落とし穴を体験させるため）</td><td>値引きの週と前の週の単純な前後比較では 0.636（本当の0.20の3倍以上）</td></tr>
+  <tr><td><code>competitor_drop</code>（第11回）</td><td>0.08（8%減る）</td><td>架空のドラッグストア「ドラッグみどり」が、S03・S12 の近くに2025-04-01、S08・S19 の近くに2025-06-01に出店し、その日から店の客数が8%減る（全分類で同じ割合）。根拠：米国でスーパーセンターが既存のスーパーから1マイル以内に出店すると、既存店の売上は「a sharp 16 percent drop in revenue」（Arcidiacono, Ellickson, Mela and Singleton 2020）［S1］。ドラッグストアとコンビニは品ぞろえの一部だけが重なるので、その半分とした（仮定）</td><td>出店の前後90日で、出店した店と近くにない店（出店のなかった16店）を比べた差の差は 0.080</td></tr>
+  <tr><td><code>area_effect</code>（第12回）</td><td>購入客数の比（住宅地＝1）：駅前1.485・オフィス1.129・郊外0.893。売上の比：駅前1.447・オフィス1.120・郊外1.019</td><td>3章の立地ごとの客数・曜日・客単価の仮定から決まる期待値。郊外は客数が少ないが1人あたりの金額が多いので、売上では住宅地と同じくらいになる</td><td>購入客数の比は 駅前1.487・オフィス1.128・郊外0.893（±10%に入る）</td></tr>
+  <tr><td><code>basket_pairs</code>（第6回）</td><td>ビール×おつまみ（上乗せ45%）、パン×コーヒー（35%）</td><td>3章「仕込んだ併売」のとおり</td><td>リフトの1位 ビール×おつまみ 5.05（837回）、2位 パン×コーヒー 2.34（1,157回）、3位 1.17。66組のリフトの中央値は0.95。回数の1位はおにぎり×お茶（2,490回、リフト0.94）で、人気商品どうしの偶然の重なり</td></tr>
+  <tr><td><code>survey</code>（第5回）</td><td>そろえたあとの1位 からあげ、そろえる前の1位 おにぎり</td><td>3章「アンケート」のとおり</td><td>そろえる前：おにぎり107件が1位（からあげはいちばん多い書き方でも50件未満）。そろえたあと：からあげ160件・おにぎり138件。満足度2以下でいちばん多い話題はレジの待ち時間（85件）</td></tr>
+  <tr><td><code>shifts</code>（第7回）</td><td>深夜の割増 0.25</td><td>3章「シフトの人数と時給」のとおり。全行で時給が最低賃金以上（テスト）</td><td>3か月の人件費は、割増を入れずに8,684万円、深夜の割増を入れると9,128万円（5.1%多い）。月別では9月2,920万円・10月3,130万円・11月3,080万円</td></tr>
+  <tr><td><code>delay_cause</code>（第9回）</td><td>朝便×そらいろ物流</td><td>3章「配送の遅れ」のとおり。便×会社ごとの遅れの期待値は朝便×そらいろ物流が18.4分、ほかは2.3分</td><td>便×会社ごとの平均の遅れ：朝便×そらいろ物流 18.6分、ほかの8組は2.2〜2.6分。会社だけで見ると そらいろ物流11.4分・ほか2.3分、便だけで見ると朝便10.5分・ほか2.3分。30分以上遅れた便の欠品は平均3.3品目（ほかは0.5）</td></tr>
+  <tr><td><code>delay_cause.rain</code>・<code>stockout_per_min</code>（第9回）</td><td>降水量10mm以上の日は遅れる便が0.15増える。欠品は遅れ1分ごとに0.05品目増える</td><td>3章「配送の遅れ」のとおり。雨の日は東京の気象庁の日別値（weather.csv）で決める。truth.json の <code>delay_cause.rain</code> には、deliveries.csv で測った遅れた便の割合も入れた（make_all.R が書く）</td><td>降水量10mm以上の40日は遅れた便の割合が43.7%、それ以外の325日は28.3%（差15.4ポイント）。欠品の品目数を遅れの時間で説明する直線の傾きは 0.050（切片 0.40）</td></tr>
+  <tr><td><code>ad_lift</code>（第10回）</td><td>0.10（売上が1割増える）</td><td>3章「広告の効果」のとおり</td><td>A/B の差（広告ありの平均÷広告なしの平均−1）は 0.089（±20%の範囲 0.08〜0.12 に入る。乱数の種を変えた20回では 0.085〜0.120、標準偏差約0.009）。クリックした人を広告なしの群と比べると 0.45 と大きく見誤る</td></tr>
+</table>
+<p class="call">テストの比べ方：② 値引きの週（7日）と、その直前の7日の、チェーン全体のアイスの売上の比。③ 6〜9月の日を「月×最高気温の1℃刻み」に分け、同じ区切りの中で値引きの日と値引きのない日の平均を比べ、値引きの日の数で重みをつけて平均する（値引きの日の約96%に比べる相手がある）。気温だけで区切ると、値引きの週が多い7・8月の客数の倍率（1.05・1.04）が残って偏るので、月もそろえる。月までそろえても、同じ区切りの中の曜日・祝日や雨の日の割合の違いが残り、種によって ±5% ほどずれる。第3回の本文はこの比べ方で書く。④ 出店日ごとに、出店した店と近くにない店について、出店前90日と出店後90日の1店1日の売上の比を求め、その比どうしを比べる。</p>
+
+<h2>5. 出典</h2>
+<table>
+  <tr><th>記号</th><th>出典</th><th>URL（取得日 2026-12-18）</th></tr>
+  <tr><td>S1</td><td>Arcidiacono, P., Ellickson, P. B., Mela, C. F. and Singleton, J. D. (2020) "The Competitive Effects of Entry: Evidence from Supercenter Expansion," <i>American Economic Journal: Applied Economics</i> 12(3): 175–206</td><td>https://www.aeaweb.org/doi/10.1257/app.20180047</td></tr>
+  <tr><td>S2</td><td>流通ニュース「コンビニエンスストア/4月既存店0.5%増」2024-05-20（日本フランチャイズチェーン協会「コンビニエンスストア統計調査月報」2024年4月）</td><td>https://www.ryutsuu.biz/sales/q052015.html</td></tr>
+  <tr><td>S3</td><td>流通ニュース「コンビニエンスストア/9月既存店0.7%増、残暑でアイスや飲料が好調」2024-10-21（同 2024年9月）</td><td>https://www.ryutsuu.biz/sales/q102113.html</td></tr>
+  <tr><td>S4</td><td>流通ニュース「コンビニエンスストア/12月既存店1.2%減」2025-01-20（同 2024年12月）</td><td>https://www.ryutsuu.biz/sales/r012017.html</td></tr>
+  <tr><td>S5</td><td>流通ニュース「コンビニエンスストア/7月既存店2.0%増」2025-08-20（同 2025年7月）</td><td>https://www.ryutsuu.biz/sales/r082012.html</td></tr>
+  <tr><td>S6</td><td>流通ニュース「コンビニエンスストア/8月既存店2.1%増」2025-09-22（同 2025年8月）</td><td>https://www.ryutsuu.biz/sales/r092219.html</td></tr>
+  <tr><td>S7</td><td>Sethuraman, R., Tellis, G. J. and Briesch, R. A. (2011) "How Well Does Advertising Work? Generalizations from Meta-Analysis of Brand Advertising Elasticities," <i>Journal of Marketing Research</i> 48(3): 457–471。本文で価格弾力性を「–2.62 (Bijmolt, Van Heerde, and Pieters 2005; Tellis 1988)」と引用。Bijmolt らの原論文（<i>Journal of Marketing Research</i> 42(2): 141–156）のページは取得を拒否されたため、この引用で確かめた</td><td>https://www.gwern.net/doc/economics/advertising/2011-sethuraman.pdf</td></tr>
+  <tr><td>S8</td><td>気象庁「気候リスク管理技術に関する調査（清涼飲料分野）」</td><td>https://ds.data.jma.go.jp/risk/taio_drink.html</td></tr>
+  <tr><td>S9</td><td>ニュースイッチ「【新型コロナ】３月、コンビニ売上高減も客単価は上昇」2020-04-22</td><td>https://newswitch.jp/p/21951</td></tr>
+  <tr><td>S10</td><td>総務省統計局「家計ミニトピックス『アイスクリーム・シャーベット』の支出 −家計調査結果より−」（統計局 家計調査通信 2020年7月）</td><td>https://www.stat.go.jp/data/kakei/tsushin/pdf/2020_07.pdf</td></tr>
+  <tr><td>S11</td><td>広島県「業態別小売業調査結果の概要」（平成16年商業統計調査）</td><td>https://www.pref.hiroshima.lg.jp/uploaded/attachment/160341.pdf</td></tr>
+  <tr><td>S12</td><td>日本フランチャイズチェーン協会「コンビニエンスストア統計データ」（月報・年間集計の一覧。PDF本体は取得を拒否されたため、数値は S2〜S6 の報道で確かめた）</td><td>https://www.jfa-fc.or.jp/particle/320.html</td></tr>
+  <tr><td>S13</td><td>気象庁「過去の気象データ検索」（weather.csv の出典。DA101 で取得）</td><td>https://www.data.jma.go.jp/stats/etrn/</td></tr>
+  <tr><td>S14</td><td>内閣府「国民の祝日について」（holidays.csv の出典。DA101 で取得）</td><td>https://www8.cao.go.jp/chosei/shukujitsu/gaiyou.html</td></tr>
+  <tr><td>S15</td><td>厚生労働省「地域別最低賃金の全国一覧」。min_wage.csv の出典。ページにある Excel「平成14年度から令和８年度までの地域別最低賃金改定状況」（https://www.mhlw.go.jp/content/11200000/001756130.xlsx）を <code>data-raw/fetch_minwage.R</code> で取得し、改定額と発効年月日を縦に並べた</td><td>https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/</td></tr>
+  <tr><td>S16</td><td>労働基準法（昭和22年法律第49号）第34条第1項（労働時間が6時間を超える場合は少なくとも45分の休憩）、第35条第1項（毎週少なくとも1回の休日）、第37条第4項（午後10時から午前5時までの労働は2割5分以上の割増賃金）。e-Gov 法令検索の API で本文を確かめた</td><td>https://laws.e-gov.go.jp/law/322AC0000000049</td></tr>
+  <tr><td>S17</td><td>二十歳未満ノ者ノ飲酒ノ禁止ニ関スル法律（大正11年法律第20号）第1条第3項・第4項。e-Gov 法令検索の API で本文を確かめた</td><td>https://laws.e-gov.go.jp/law/211AC1000000020</td></tr>
+  <tr><td>S18</td><td>Lewis, R. A. and Rao, J. M. (2015) "The Unfavorable Economics of Measuring the Returns to Advertising," <i>Quarterly Journal of Economics</i> 130(4): 1941–1973（ページの題名と掲載誌を確かめた。要旨の本文は取得できなかった）</td><td>https://academic.oup.com/qje/article/130/4/1941/1914592</td></tr>
+  <tr><td>S19</td><td>総務省「住民基本台帳に基づく人口、人口動態及び世帯数」。population.csv の出典。ページにある Excel「【総計】令和8年住民基本台帳人口・世帯数、令和7年人口動態（市区町村別）」（https://www.soumu.go.jp/main_content/000892952.xlsx）を <code>data-raw/fetch_population.R</code> で取得し、1都3県の行を取り出した</td><td>https://www.soumu.go.jp/main_sosiki/jichi_gyousei/daityo/jinkou_jinkoudoutai-setaisuu.html</td></tr>
+  <tr><td>S20</td><td>最低賃金法（昭和34年法律第137号）第4条第1項（使用者は、最低賃金の適用を受ける労働者に対し、その最低賃金額以上の賃金を支払わなければならない）。第7回のステップ54で使う。e-Gov 法令検索の API で本文を確かめた（2026-12-18）</td><td>https://laws.e-gov.go.jp/law/334AC0000000137</td></tr>
+</table>
+<p>アプリ内の表記案（最低賃金・人口）：「厚生労働省『地域別最低賃金の全国一覧』（2026-12-18 取得）」「総務省『住民基本台帳に基づく人口、人口動態及び世帯数』（令和8年1月1日現在、2026-12-18 取得）を加工して作成」。</p>
+<p>アプリ内の表記案（DA101 と同じ）：気象データは「気象庁『過去の気象データ検索』（東京）を加工して作成」、祝日は「内閣府『国民の祝日について』」、販売データは「上記の気象データと祝日をもとに作成した架空の合成データです。実在の店舗のデータではなく、気象庁・内閣府が作成したものでもありません」。気象庁のデータは公共データ利用規約（第1.0版）に従い、加工したことを明記する。</p>
+
+<h2>6. 未決事項</h2>
+<ul>
+  <li><strong>ファイルの大きさ（決定 2026-12-18）</strong>：<code>daily_sales.csv</code> は約3.9MB、<code>items_daily.csv</code> は約4.8MB（gzip で約0.9MB・約0.6MB）。列の構成・期間・店舗数は変えず、1ファイルの上限を 6MB とした（実装計画の 2MB は計画側の目安で、設計書の決まりではない。GitHub Pages は gzip で送るので転送は約1MB）。テスト ⑤ で確かめる</li>
+  <li><strong>来店客数（決定 2026-12-18）</strong>：<code>customers</code> は分類ごとの購入客数のままとし、来店客数は <code>visitors.csv</code> に分けて出す</li>
+  <li><strong>結合済みのファイル（決定 2026-12-18）</strong>：画面の操作には結合の段がないため、第1〜7回で2つの表を合わせて使う回のために、sales_weather.csv（第3回）・items_weather.csv（第2回）・receipt_pairs.csv（第6回）・survey_coded.csv（第5回）・shifts_minwage.csv（第7回）を作った。どれもチェーン全体か集計済みで 2MB 以下。店ごとに天気を並べた版が必要になったら、第2・3回の教材を作るときに足す</li>
+  <li><strong>新しいファイルの大きさ（決定 2026-12-18）</strong>：タスク9で足したファイルは、それぞれ 2MB 以下（最大は receipts.csv の約1.6MB）。テスト ⑥ で確かめる</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "id": "057", "week": 8, "title": "画面の操作を R のコードで読む（見本）",
+  "request": { "from": "人事部の課長", "text": "画面でやった集計を、R のコードで確かめてください。" },
+  "predict": [
+    { "id": "p1", "type": "choice", "prompt": "売上の合計がいちばん大きいカテゴリーはどれだと思いますか。", "options": ["弁当", "飲料", "菓子"] }
+  ],
+  "work": {
+    "type": "r", "data": ["daily_sales.csv"],
+    "setup": "suppressPackageStartupMessages({\n  library(dplyr)\n  library(ggplot2)\n})",
+    "code": "sales <- read.csv(\"data/daily_sales.csv\")\nby_cat <- sales |>\n  group_by(category) |>\n  summarise(total = sum(sales_yen)) |>\n  arrange(desc(total))\nby_cat",
+    "answerFrom": "by_cat$total[1]"
+  },
+  "result": "いちばん大きいカテゴリーの合計は {{answer}} 円でした。",
+  "reveal": "group_by() で分けてから summarise() で合計しています。",
+  "name": null,
+  "check": [
+    { "question": "カテゴリーごとに分けているのは、どの関数ですか。", "options": [
+      { "text": "group_by()", "correct": true, "why": "group_by() で後の集計をカテゴリーごとに行います。" },
+      { "text": "arrange()", "why": "arrange() は並べ替えです。" }
+    ] }
+  ],
+  "card": null
+}

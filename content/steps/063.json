@@ -1,0 +1,86 @@
+{
+  "id": "063",
+  "week": 8,
+  "title": "エラーの文を読んで1か所直す",
+  "request": {
+    "from": "人事部の課長",
+    "text": "課長が言いました。「前の担当者が残した、時間帯ごとの人件費を出すコードがある。ところが、実行すると途中で止まってしまうんだ。」\n\nまず、このまま「実行」を押して、「エラーが出ました。」の欄に出る文を読んでください。そのうえで、まちがっている所を1か所直して、表を出してください。"
+  },
+  "predict": [
+    {
+      "id": "p1",
+      "type": "choice",
+      "prompt": "R が止まったとき、「エラーが出ました。」の欄に出る文には何が書いてあると思いますか。",
+      "options": [
+        "どの行の、どの名前のところで止まったか",
+        "正しく直したコード",
+        "パソコンが壊れたという知らせ"
+      ]
+    }
+  ],
+  "work": {
+    "type": "r",
+    "data": [
+      "shifts.csv"
+    ],
+    "setup": "suppressPackageStartupMessages(library(dplyr))",
+    "code": "df <- read.csv(\"data/shifts.csv\")\n\ndf |>\n  mutate(h = hours + 0.25 * night_hour) |>\n  mutate(pay = hourly_wage_yen * h) |>\n  group_by(shift) |>\n  summarise(total = sum(pay, na.rm = TRUE)) |>\n  arrange(desc(total))\n",
+    "quiz": {
+      "kind": "edit",
+      "question": "「エラーが出ました。」の欄の文を手がかりに、まちがっている所を1か所直して「実行」で表を確かめ、「答え合わせ」を押してください。",
+      "solution": "df <- read.csv(\"data/shifts.csv\")\n\ndf |>\n  mutate(h = hours + 0.25 * night_hours) |>\n  mutate(pay = hourly_wage_yen * h) |>\n  group_by(shift) |>\n  summarise(total = sum(pay, na.rm = TRUE)) |>\n  arrange(desc(total))\n",
+      "check": "expect_df_equal(.value, .sol_value)",
+      "hints": [
+        "R のメッセージの `In argument:` のあとに、止まった行の式が出ています。`not found` の前の名前を、データの列の名前（date, store_id, staff_id, shift, start_time, end_time, hours, night_hours, hourly_wage_yen）と見比べましょう。",
+        "`night_hour` を `night_hours` に直します（最後の s が抜けています）。"
+      ]
+    }
+  },
+  "result": "直して実行すると、時間帯ごとの人件費の表が出ました。いちばん多いのは昼の 29,057,340円（約2,906万円）で、夕（約2,583万円）、朝（約1,936万円）、深夜（約1,703万円）と続きます。4つを足すと 91,282,472.5円で、ステップ59で出した全店の人件費と同じです。",
+  "reveal": "「エラーが出ました。」の欄には、R が出した原文と、その日本語の説明が出ていました。原文は3つに分かれています。\n\n- `In argument: h = hours + 0.25 * night_hour`：止まったのは、h を作る `mutate()` の行\n- `Caused by error:`：「原因は次のとおり」という前置き\n- `object 'night_hour' not found`：night_hour という名前のものが見つからない\n\nデータの列は night_hours なので、最後の s が抜けていたと分かります。R は、名前が1文字でも違うと、別の名前として探します。止まったときは、まず「どの行で」「どの名前で」止まったかを読み、その名前をデータの列の名前と見比べます。",
+  "name": {
+    "term": "エラーメッセージ",
+    "en": "error message",
+    "definition": "R が処理を止めたときに出す文。どこで（どの関数・どの式で）、何が原因で止まったかが書いてある。",
+    "job": "データアナリストやシステムの担当者が、毎月の集計のコードが止まったときに、メッセージから原因の行を探して直し、ほかの人にも原因を説明するときに使う。"
+  },
+  "check": [
+    {
+      "question": "`object 'hourly_wage' not found` と出ました。最初に確かめることはどれですか。",
+      "options": [
+        {
+          "text": "コードの hourly_wage と、データの列の名前（hourly_wage_yen）の綴りを見比べる",
+          "correct": true,
+          "why": "「見つからない」と言われた名前を、データの列の名前と見比べます。ここでは _yen が抜けています。"
+        },
+        {
+          "text": "R を再起動する",
+          "why": "綴りのまちがいは、再起動しても直りません。同じ所でまた止まります。"
+        },
+        {
+          "text": "データのファイルを作り直す",
+          "why": "データはまちがっていません。まちがっているのはコードの中の名前です。"
+        }
+      ]
+    },
+    {
+      "question": "コードが止まって自分では直せないとき、課長に相談するなら、どう伝えるのがよいですか。",
+      "options": [
+        {
+          "text": "どの行で止まったかと、R のメッセージの原文をそのまま伝える",
+          "correct": true,
+          "why": "原文があれば、相談された人もすぐに原因の見当がつきます。「どこで」「何と出たか」が伝わります。"
+        },
+        {
+          "text": "「動きません」とだけ伝える",
+          "why": "どこで何が起きたかが分からないので、相談された人も一から調べ直すことになります。"
+        },
+        {
+          "text": "止まった行を消して実行し、出た結果を報告する",
+          "why": "h の行を消すと、深夜の割増を入れた時間が作られず、正しい人件費になりません（この例では、次の行も h がなくて止まります）。"
+        }
+      ]
+    }
+  ],
+  "card": null
+}

@@ -1,0 +1,86 @@
+{
+  "id": "060",
+  "week": 8,
+  "title": "店の番号を1か所変えて、ほかの店の人件費を出す",
+  "request": {
+    "from": "人事部の課長",
+    "text": "店長会議で、千葉駅前店（S17）の店長から「うちの店の人件費は、3か月でどれくらいだったのか」と聞かれました。\n\n下のコードは、前のステップの計算に `filter(store_id == \"S01\")` の1行を足して、新宿西口店（S01）だけの人件費を出すものです。まず「実行」で S01 の結果を見てから、1か所を書き換えて S17 の人件費を出してください。"
+  },
+  "predict": [
+    {
+      "id": "p1",
+      "type": "choice",
+      "prompt": "千葉駅前店（S17）の3か月の人件費（total と night_total の合計）は、新宿西口店（S01）と比べてどうだと思いますか。",
+      "options": [
+        "S01 より多い",
+        "S01 とほぼ同じ",
+        "S01 より少ない"
+      ]
+    }
+  ],
+  "work": {
+    "type": "r",
+    "data": [
+      "shifts.csv"
+    ],
+    "setup": "suppressPackageStartupMessages(library(dplyr))",
+    "code": "df <- read.csv(\"data/shifts.csv\")\n\ndf |>\n  filter(store_id == \"S01\") |>\n  mutate(pay = hourly_wage_yen * hours) |>\n  mutate(night_pay = hourly_wage_yen * 0.25 * night_hours) |>\n  summarise(total = sum(pay, na.rm = TRUE), night_total = sum(night_pay, na.rm = TRUE))\n",
+    "quiz": {
+      "kind": "edit",
+      "question": "S01 の代わりに S17 の人件費を出すには、コードのどこを書き換えればよいでしょうか。1か所を書き換えて「実行」で表を確かめ、「答え合わせ」を押してください。",
+      "solution": "df <- read.csv(\"data/shifts.csv\")\n\ndf |>\n  filter(store_id == \"S17\") |>\n  mutate(pay = hourly_wage_yen * hours) |>\n  mutate(night_pay = hourly_wage_yen * 0.25 * night_hours) |>\n  summarise(total = sum(pay, na.rm = TRUE), night_total = sum(night_pay, na.rm = TRUE))\n",
+      "check": "expect_df_equal(.value, .sol_value)",
+      "hints": [
+        "絞り込みの行 `filter(...)` の括弧の中に、店の番号が書いてあります。",
+        "`\"S01\"` の S01 だけを S17 に変えます。前後の `\"` は消さずに残します。"
+      ]
+    }
+  },
+  "result": "S01（新宿西口店）は total が 4887780、night_total が 237725、S17（千葉駅前店）は total が 6514980、night_total が 256210 でした。合わせると S01 は 5,125,505円、S17 は 6,771,190円で、S17 のほうが約1.3倍多くなります。3か月の勤務の数が、S01 の634回分に対して S17 は903回分と多いためです。",
+  "reveal": "書き換えたのは、`\"S01\"` の `\"` の内側だけです。ここで大事なのは、前後の `\"`（ダブルクォーテーション）です。\n\n- `store_id == \"S17\"`：store_id の列の値が、S17 という文字の並びと同じ行だけを残す\n- `store_id == S17`（`\"` なし）：R は S17 という名前のもの（オブジェクト）を探し、見つからないので止まる\n\nstore_id の列の値は、数ではなく S01 のような文字です。だから比べる相手も `\"` で囲んで書きます。反対に、`store_id` や `hourly_wage_yen` のような列の名前には `\"` を付けません。",
+  "name": {
+    "term": "文字列",
+    "en": "character string",
+    "definition": "`\"S17\"` や `\"2025-12-31\"` のように、`\"` で囲んで書く文字の並び。R は、囲まれた中身を名前としてではなく、値として扱う。",
+    "job": "店舗運営や人事の担当者が、店の番号・部署の名前・日付を `\"` で囲んだ値に書き換えて、同じ集計を店ごと・月ごとにくり返すときに使う。"
+  },
+  "check": [
+    {
+      "question": "`filter(store_id == S17)` と、`\"` を付けずに書くと、どうなりますか。",
+      "options": [
+        {
+          "text": "R は S17 という名前のオブジェクトを探し、見つからずに止まる",
+          "correct": true,
+          "why": "`\"` がないと、S17 は値ではなく名前として読まれます。そんな名前のものは作っていないので、「見つからない」と言って止まります。"
+        },
+        {
+          "text": "`\"` があってもなくても同じで、S17 の行だけが残る",
+          "why": "R は `\"` の有無で、値か名前かを区別します。同じにはなりません。"
+        },
+        {
+          "text": "止まらずに、すべての店の行が残る",
+          "why": "S17 という名前が見つからないので、絞り込みの行で止まり、表は出ません。"
+        }
+      ]
+    },
+    {
+      "question": "S17 の11月だけの人件費を出したいとき、`filter()` に足す条件として正しいのはどれですか（date の列は \"2025-11-01\" のような文字です）。",
+      "options": [
+        {
+          "text": "`date >= \"2025-11-01\"`",
+          "correct": true,
+          "why": "日付も `\"` で囲んだ文字として比べます。\"2025-11-01\" 以上の日だけが残り、データは11月までなので11月だけになります。"
+        },
+        {
+          "text": "`date >= 2025-11-01`",
+          "why": "`\"` がないと、2025 − 11 − 1 の引き算（2013）として計算され、意図しない比べ方になります。"
+        },
+        {
+          "text": "`\"date\" >= \"2025-11-01\"`",
+          "why": "列の名前を `\"` で囲むと、列ではなく date という文字そのものと比べてしまいます。"
+        }
+      ]
+    }
+  ],
+  "card": null
+}

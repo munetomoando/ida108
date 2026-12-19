@@ -1,0 +1,88 @@
+{
+  "id": "062",
+  "week": 8,
+  "title": "図を時間帯ごとに色分けする",
+  "request": {
+    "from": "人事部の課長",
+    "text": "課長が言いました。「人件費の中身も知りたい。朝・昼・夕・深夜のどの時間帯にお金がかかっているのか、棒を時間帯ごとに色分けして見せてくれないか。」\n\n下のコードは、前のステップの集計を、店と時間帯（shift）の組ごとにしたものです（`.groups = \"drop\"` は、集計のあとで組分けを外しておく指定です）。このまま実行すると、4つの時間帯の分が同じ色で積み重なるので、前のステップと同じ図に見えます。色分けができたら、店長会議の資料に使うので「図を保存」を押して図を保存してください。"
+  },
+  "predict": [
+    {
+      "id": "p1",
+      "type": "choice",
+      "prompt": "棒を時間帯ごとに色分けするには、コードのどこを変えると思いますか。",
+      "options": [
+        "aes() の括弧の中に、色を決める列を足す",
+        "geom_col() の括弧の中に、色の名前を書く",
+        "group_by() に列を足す",
+        "図を描いたあとに、色を塗り直す行を足す"
+      ]
+    }
+  ],
+  "work": {
+    "type": "r",
+    "data": [
+      "shifts.csv"
+    ],
+    "setup": "suppressPackageStartupMessages({library(dplyr); library(ggplot2)})\noptions(scipen = 100)",
+    "code": "df <- read.csv(\"data/shifts.csv\")\n\nresult <- df |>\n  mutate(h = hours + 0.25 * night_hours) |>\n  mutate(pay = hourly_wage_yen * h) |>\n  group_by(store_id, shift) |>\n  summarise(total = sum(pay, na.rm = TRUE), .groups = \"drop\")\n\nggplot(result, aes(x = store_id, y = total)) +\n  geom_col()\n",
+    "saveFigure": true,
+    "quiz": {
+      "kind": "edit",
+      "question": "棒の中の塗りの色は `fill`、棒の枠の線の色は `color` で決めます。棒の塗りの色を shift の列で分けるように、1か所を書き換えて「実行」で図を確かめ、「答え合わせ」を押してください。",
+      "solution": "df <- read.csv(\"data/shifts.csv\")\n\nresult <- df |>\n  mutate(h = hours + 0.25 * night_hours) |>\n  mutate(pay = hourly_wage_yen * h) |>\n  group_by(store_id, shift) |>\n  summarise(total = sum(pay, na.rm = TRUE), .groups = \"drop\")\n\nggplot(result, aes(x = store_id, y = total, fill = shift)) +\n  geom_col()\n",
+      "check": "check_that(!is.null(.plot), \"図が出ていません。コードを最後まで実行しましょう。\")\n.aes_of <- function(nm) if (!is.null(.plot$mapping[[nm]])) .plot$mapping[[nm]] else if (length(.plot$layers)) .plot$layers[[1]]$mapping[[nm]]\ncheck_that(is.null(.aes_of(\"colour\")), \"color は棒の枠の線の色です。中の塗りの色は fill で決めます。\")\ncheck_that(!is.null(.aes_of(\"fill\")), \"まだ色分けの指定がありません。aes() の括弧の中を見直しましょう。\")\ncheck_that(rlang::as_label(.aes_of(\"fill\")) == \"shift\", \"fill に使う列が違います。時間帯の列は shift です。\")",
+      "hints": [
+        "色分けの指定は、`aes()` の括弧の中に書きます。塗りの色は `fill` です。",
+        "`aes(x = store_id, y = total)` の括弧の中に `, fill = shift` を足して、`aes(x = store_id, y = total, fill = shift)` にします。"
+      ]
+    }
+  },
+  "result": "棒が4色に塗り分けられ、右に色と時間帯の対応が出ました（並びは朝・昼・夕・深夜の時間の順ではなく、文字の順です）。深夜の部分は、どの店もほぼ同じ高さ（約80万〜約91万円）です。どの店も深夜は毎晩1人で、3か月で91回分の勤務だからです。店による違いが大きいのは朝・昼・夕の部分で、オフィス街の S02（品川港南店）は昼が 1,708,380円と、夕（764,500円）の2倍以上あります。駅前の S17 は、夕が 2,345,125円でいちばん大きな部分です。",
+  "reveal": "`aes()` は、表の列と、図の見た目（横の位置・縦の位置・色）の対応を決める場所です。\n\n- `x = store_id`：店の番号を、横の位置に\n- `y = total`：人件費を、棒の高さに\n- `fill = shift`：時間帯を、棒の塗りの色に\n\n`aes()` の中に書くと、列の値によって変わる見た目になり、ggplot2 が値ごとの色と、色の対応の表（凡例）を自動で決めます。すべての棒を同じ1色にしたいだけなら、`geom_col(fill = \"steelblue\")` のように、`aes()` の外に色の名前を書きます。",
+  "name": {
+    "term": "マッピング",
+    "en": "aesthetic mapping",
+    "definition": "`aes()` の中で、表の列を、図の見た目（位置・色・大きさなど）に対応させること。列の値が違えば、見た目も変わる。",
+    "job": "マーケティングや店舗運営の担当者が、売上の図を地域や商品の分類で色分けして、どの区分が全体を押し上げているかを会議で示すときに使う。"
+  },
+  "check": [
+    {
+      "question": "`aes()` の中に `fill = shift` ではなく `color = shift` と書くと、どうなりますか。",
+      "options": [
+        {
+          "text": "棒の枠の線だけが時間帯ごとの色になり、中の塗りは灰色のまま",
+          "correct": true,
+          "why": "棒グラフでは、color は枠の線の色、fill は中の塗りの色です。"
+        },
+        {
+          "text": "`fill = shift` と同じ図になる",
+          "why": "color と fill は別の見た目です。棒の中の塗りは変わりません。"
+        },
+        {
+          "text": "エラーになって図が出ない",
+          "why": "color も aes() の中で使える指定なので、図は出ます。枠の線の色が変わるだけです。"
+        }
+      ]
+    },
+    {
+      "question": "色分けした図から言えることとして、正しいのはどれですか。",
+      "options": [
+        {
+          "text": "店ごとの人件費の差は、深夜ではなく、朝・昼・夕の勤務の多さから生まれている",
+          "correct": true,
+          "why": "深夜の部分はどの店もほぼ同じ高さで、毎晩1人ずつです。店による差は、朝・昼・夕の部分の高さの違いです。"
+        },
+        {
+          "text": "オフィス街の店は、深夜の人件費がほかの店より多い",
+          "why": "深夜の部分は、どの店も約80万〜約91万円で、ほぼ同じです。"
+        },
+        {
+          "text": "深夜の部分は小さいので、どの店も深夜の勤務を減らせる",
+          "why": "深夜はどの店も毎晩1人だけです。減らすと、24時間開けている店に人がいない時間ができます。"
+        }
+      ]
+    }
+  ],
+  "card": null
+}

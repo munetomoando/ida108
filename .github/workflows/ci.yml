@@ -1,0 +1,99 @@
+# 内容の精査中は、push でビルド（教材の検証と webR の同梱を含む）→ GitHub Pages へ公開だけを行う。
+# R テストと E2E は、Actions の画面から「Run workflow」で full にチェックを入れて手動で実行する（da108 と同じ形）
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: R テストと E2E も実行する
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  r-tests:
+    if: inputs.full
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with: { use-public-rspm: true }
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: any::dplyr, any::ggplot2, any::readr, any::jsonlite
+          dependencies: '"hard"'
+      - name: R のステップの正解コード
+        run: Rscript tests/r/run_solutions.R
+      - name: 合成データの効果の再現
+        run: Rscript tests/r/test_synth.R
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: 画面の操作と R のコードの結果の一致（R がなければ失敗にする）
+        run: npx vitest run tests/unit/pipeline-parity.test.ts
+        env: { IDA108_REQUIRE_R: '1' }
+
+  build:
+    needs: r-tests
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: public/webr-repo
+          key: webr-repo-${{ hashFiles('content/packages.json', 'content/packages.lock.json', 'package-lock.json') }}
+      - run: npm test
+      # npm run build は、教材の検証（validate）→ webR 本体とパッケージの同梱（scripts/vendor-webr.mjs）→ 型検査 → ビルドの順に行う
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+
+  e2e:
+    needs: build
+    if: inputs.full
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: public/webr-repo
+          key: webr-repo-${{ hashFiles('content/packages.json', 'content/packages.lock.json', 'package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      # 本番と同じ base（/ida108/）でビルドしたものを、静的配信（vite preview）で確かめる。見本ページ（#/dev/...）を入れたビルドを使い、公開用の dist とは分ける
+      - name: 本番の base での E2E
+        run: |
+          VITE_IDA108_DEV_PAGES=1 npx vite build --outDir dist-e2e
+          npx vite preview --outDir dist-e2e --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ida108/ > /dev/null && break; sleep 2; done
+          E2E_BASE_URL=http://localhost:4173/ida108/ npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-report, path: test-results }
+
+  deploy:
+    if: ${{ !failure() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    needs: [build, e2e]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

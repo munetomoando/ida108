@@ -1,0 +1,24 @@
+{
+  "id": "001", "week": 1, "title": "昨日の売上を表で見る（見本）",
+  "request": { "from": "店舗運営部の課長", "text": "昨日いちばん売れた日の売上を、表から確かめてください。" },
+  "predict": [
+    { "id": "p1", "type": "number", "prompt": "1日の売上の最大は、何円くらいだと思いますか。", "unit": "円", "min": 0, "max": 1000000 }
+  ],
+  "work": {
+    "type": "explore", "data": "daily_sales.csv",
+    "pipeline": { "arrange": [{ "col": "date" }], "head": 100 },
+    "editable": ["arrange"],
+    "goal": { "arrange": [{ "col": "sales_yen", "desc": true }], "head": 100 },
+    "answerFrom": { "row": 0, "col": "sales_yen" }
+  },
+  "result": "売上がいちばん大きい日は {{answer}} 円でした。",
+  "reveal": "表を並べ替えると、最大の値がいちばん上に来ます。",
+  "name": { "term": "並べ替え", "en": "sort", "definition": "ある列の値の大きい順（小さい順）に行を並べること。", "job": "店舗運営の担当者が、売れ筋を探すときに使う。" },
+  "check": [
+    { "question": "売上の大きい順に並べるには、向きをどうしますか。", "options": [
+      { "text": "大きい順", "correct": true, "why": "大きい順にすると、最大の値が1行目に来ます。" },
+      { "text": "小さい順", "why": "小さい順では、最小の値が1行目に来ます。" }
+    ] }
+  ],
+  "card": null
+}
