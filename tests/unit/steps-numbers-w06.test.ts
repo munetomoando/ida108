@@ -54,11 +54,13 @@ describe('第6回の共通', () => {
     expect(dates[0]).toBe('2025-10-06');
     expect(dates[dates.length - 1]).toBe('2025-10-12');
     expect(dates).toHaveLength(7);
-    for (const r of receipts) {
+    // 約28万回の expect は CI の遅い機械で5秒を超えるため、合わない行を数えてから1回だけ確かめる
+    const bad = receipts.filter((r) => {
       let k = 0;
-      for (const [c] of ITEMS) { expect([0, 1]).toContain(r[c]); k += Number(r[c]); }
-      expect(r.n_items).toBe(k);
-    }
+      for (const [c] of ITEMS) { if (r[c] !== 0 && r[c] !== 1) return true; k += Number(r[c]); }
+      return r.n_items !== k;
+    });
+    expect(bad).toEqual([]);
     const t = load('041').request.text;
     expect(t).toContain('2025年10月6日（月）〜12日（日）');
     for (const [c, j] of ITEMS) expect(t).toContain(`**${c}**＝${j}`);
