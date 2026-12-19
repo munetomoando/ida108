@@ -1,9 +1,9 @@
 // グループの持ち寄りファイルと、提案1枚の下書き。サーバーはないので、各自が書き出したファイルを代表者の画面で読み込む。
-// 持ち寄りファイルは kind: 'ids108-share' で進捗ファイル（kind がない）と見分ける。
+// 持ち寄りファイルは kind: 'ida108-share' で進捗ファイル（kind がない）と見分ける。
 //
 // 読み込んだものの置き場所：
-//   - 図：自分の図と同じ ids108.figures.v1 に足す（id が同じ図は足さない）。どれが持ち寄りかは ids108.shared.v1 の figureIds に残す
-//   - カード：ids108.shared.v1 の cards に置く。進捗（ids108.v1）は変えないので、読み込んでもステップは完了にならない。
+//   - 図：自分の図と同じ ida108.figures.v1 に足す（id が同じ図は足さない）。どれが持ち寄りかは ida108.shared.v1 の figureIds に残す
+//   - カード：ida108.shared.v1 の cards に置く。進捗（ida108.v1）は変えないので、読み込んでもステップは完了にならない。
 //     画面では自分のカード（進捗から決まる）と分けて「持ち寄り」と示す
 // どちらかの保存に失敗したときは、両方とも読み込む前の内容に戻す
 import { weeks } from '../content/loader';
@@ -11,9 +11,9 @@ import { FIGURES_KEY, SHARED_KEY, listFigures, notifyFigures } from './figures';
 import type { Figure } from './figures';
 
 export { SHARED_KEY };
-export const PROPOSAL_KEY = 'ids108.proposal.v1';
+export const PROPOSAL_KEY = 'ida108.proposal.v1';
 
-export type ShareFile = { kind: 'ids108-share'; version: 1; cards: { week: number; text: string }[]; figures: Figure[] };
+export type ShareFile = { kind: 'ida108-share'; version: 1; cards: { week: number; text: string }[]; figures: Figure[] };
 export type Proposal = { group: string; roles: string; conclusion: string; figureId: string | null;
                          numbers: string; actions: string; cautions: string };
 type Shared = { cards: { week: number; text: string }[]; figureIds: string[] };
@@ -55,7 +55,7 @@ export function exportShare(cardWeeks: number[], figureIds: string[]): string {
   const want = new Set(cardWeeks);
   const ids = new Set(figureIds);
   const file: ShareFile = {
-    kind: 'ids108-share',
+    kind: 'ida108-share',
     version: 1,
     cards: weeks.filter((w) => want.has(w.id)).map((w) => ({ week: w.id, text: w.card })),
     figures: listFigures().filter((f) => ids.has(f.id)),
@@ -91,7 +91,7 @@ export function importShare(json: string): { ok: true; added: number; skipped?: 
   if (!isObj(x)) return { ok: false, message: NOT_JSON };
   if (x.kind === undefined && 'steps' in x)
     return { ok: false, message: 'これは進捗のファイルです。持ち寄りファイルを選んでください（進捗は「進捗」の画面で読み込みます）。今の図とカードはそのままです。' };
-  if (x.kind !== 'ids108-share') return { ok: false, message: '持ち寄りファイルではありません。「持ち寄りファイルを書き出す」で作ったファイルを選んでください。今の図とカードはそのままです。' };
+  if (x.kind !== 'ida108-share') return { ok: false, message: '持ち寄りファイルではありません。「持ち寄りファイルを書き出す」で作ったファイルを選んでください。今の図とカードはそのままです。' };
   if (x.version !== 1) return { ok: false, message: 'この持ち寄りファイルは版が違うため読み込めません。版1のファイルが必要です。今の図とカードはそのままです。' };
   if (!Array.isArray(x.cards) || !Array.isArray(x.figures)) return { ok: false, message: BAD_SHAPE };
   if (!x.cards.every(validCard)) return { ok: false, message: BAD_SHAPE };

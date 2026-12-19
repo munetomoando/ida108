@@ -1,5 +1,5 @@
 # 日別・店別・分類別の売上（daily_sales.csv）と、日別・店別の品目の個数（items_daily.csv）を作る。
-# make_all.R から呼ぶ。仮定の値は params.R、根拠は docs/20261218ids108データの根拠.html。
+# make_all.R から呼ぶ。仮定の値は params.R、根拠は docs/20261218ida108データの根拠.html。
 
 suppressPackageStartupMessages(library(dplyr))
 

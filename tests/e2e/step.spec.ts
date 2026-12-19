@@ -93,7 +93,7 @@ test('進捗を保存できないときは、画面上部で知らせる', async
   await page.addInitScript(() => {
     const orig = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k: string, v: string) {
-      if (k === 'ids108.v1') throw new DOMException('quota', 'QuotaExceededError');
+      if (k === 'ida108.v1') throw new DOMException('quota', 'QuotaExceededError');
       return orig.call(this, k, v);
     };
   });

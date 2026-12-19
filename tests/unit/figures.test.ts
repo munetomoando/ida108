@@ -40,10 +40,10 @@ describe('figures', () => {
   it('保存先があふれたら quota を返し、進捗のキーの中身は変わらない', async () => {
     const { saveFigure, listFigures } = await import('../../src/store/figures');
     const progress = JSON.stringify({ version: 1, steps: { '001': { done: true, answers: {}, checks: {} } } });
-    store.setItem('ids108.v1', progress);
+    store.setItem('ida108.v1', progress);
     store.quota = true;
     expect(saveFigure({ stepId: '001', title: '図', kind: 'svg', data: '<svg/>' })).toEqual({ ok: false, reason: 'quota' });
-    expect(store.getItem('ids108.v1')).toBe(progress);
+    expect(store.getItem('ida108.v1')).toBe(progress);
     expect(listFigures()).toEqual([]);
   });
 
@@ -59,7 +59,7 @@ describe('figures', () => {
 
   it('壊れた保存内容は空の一覧として扱う', async () => {
     const { listFigures } = await import('../../src/store/figures');
-    store.setItem('ids108.figures.v1', '{壊れた');
+    store.setItem('ida108.figures.v1', '{壊れた');
     expect(listFigures()).toEqual([]);
   });
 });

@@ -61,7 +61,7 @@ test('図を2つ保存 → 持ち寄りファイルを書き出し → 別のブ
   await expect(pa.locator('.pr-check input:checked')).toHaveCount(3); // 第3回のカードと、図2つ
   const text = await shareFrom(pa);
   const file = JSON.parse(text);
-  expect(file.kind).toBe('ids108-share');
+  expect(file.kind).toBe('ida108-share');
   expect(file.version).toBe(1);
   expect(file.cards.map((c: { week: number }) => c.week)).toEqual([3]);
   expect(file.figures).toHaveLength(2);
@@ -74,7 +74,7 @@ test('図を2つ保存 → 持ち寄りファイルを書き出し → 別のブ
 
   // 進捗ファイルを取り違えて読み込むと断る
   const progress = JSON.stringify({ version: 1, steps: { '001': { done: true, answers: {}, checks: {} } } });
-  await load(pb, 'ids108-progress.json', progress);
+  await load(pb, 'ida108-progress.json', progress);
   await expect(pb.getByRole('status')).toContainText('これは進捗のファイルです');
   await expect(pb.locator('.pr-figure')).toHaveCount(0);
 
@@ -132,7 +132,7 @@ test('「この図を消す」は画面の中で確かめてから消す', async
 test('進捗の画面で持ち寄りファイルを読み込むと断り、同じファイルを選び直しても理由が出る', async ({ page }) => {
   await page.goto('./#/progress');
   await expect(page.getByText('書き出すのは進捗だけです。')).toBeVisible();
-  const share = JSON.stringify({ kind: 'ids108-share', version: 1, cards: [], figures: [] });
+  const share = JSON.stringify({ kind: 'ida108-share', version: 1, cards: [], figures: [] });
   for (let i = 0; i < 2; i++) {
     await page.locator('input[type="file"]').setInputFiles({ name: 'share.json', mimeType: 'application/json', buffer: Buffer.from(share) });
     await expect(page.getByRole('status')).toContainText('これは持ち寄りファイルです');

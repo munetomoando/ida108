@@ -1,7 +1,7 @@
 # R のステップ（work.type が "r"）のコードと、書き換えクイズの正解を、通常の R で実行して確かめる。
-#   Rscript tests/r/run_solutions.R          （ids108 のフォルダで実行。全部の回）
+#   Rscript tests/r/run_solutions.R          （ida108 のフォルダで実行。全部の回）
 #   Rscript tests/r/run_solutions.R 8        （第8回だけ）
-# webR と同じく r/ids108check.R を読み込み、作業フォルダの data/ に public/data を置いて動かす。
+# webR と同じく r/ida108check.R を読み込み、作業フォルダの data/ に public/data を置いて動かす。
 # 確かめること
 #   1. 最初のコード（code）がエラーなく動き、answerFrom があれば値が出る
 #   2. edit のクイズ：正解（solution）を学生のコードとして実行すると check が通る
@@ -16,15 +16,15 @@ suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(jsonl
 args <- commandArgs(trailingOnly = TRUE)
 only_week <- if (length(args) >= 1) as.integer(args[1]) else NA_integer_
 root <- normalizePath(getwd())
-if (!file.exists(file.path(root, "r/ids108check.R"))) stop("ids108 のフォルダで実行してください")
-source(file.path(root, "r/ids108check.R"))
+if (!file.exists(file.path(root, "r/ida108check.R"))) stop("ida108 のフォルダで実行してください")
+source(file.path(root, "r/ida108check.R"))
 
 files <- sort(list.files(file.path(root, "content/steps"), pattern = "^[0-9]{3}\\.json$", full.names = TRUE))
 steps <- lapply(files, function(f) fromJSON(f, simplifyVector = FALSE))
 steps <- Filter(function(s) identical(s$work$type, "r") && (is.na(only_week) || s$week == only_week), steps)
 
 # read.csv("data/…") が public/data を読むように、作業フォルダに data/ のリンクを置く
-work_dir <- file.path(tempdir(), "ids108-run")
+work_dir <- file.path(tempdir(), "ida108-run")
 dir.create(work_dir, showWarnings = FALSE)
 if (!file.exists(file.path(work_dir, "data"))) invisible(file.symlink(file.path(root, "public/data"), file.path(work_dir, "data")))
 setwd(work_dir)

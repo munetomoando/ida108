@@ -45,8 +45,8 @@ describe('progress', () => {
 });
 
 describe('保存キー', () => {
-  it('キーは ids108.v1（gt108 の進捗と混ざらない）', () => {
-    expect(STORAGE_KEY).toBe('ids108.v1');
+  it('キーは ida108.v1（gt108 の進捗と混ざらない）', () => {
+    expect(STORAGE_KEY).toBe('ida108.v1');
   });
   it('正しい形の進捗は読み込め、版が違うものは断る', () => {
     expect(normalize({ version: 1, steps: {} })).toEqual({ version: 1, steps: {} });
@@ -56,7 +56,7 @@ describe('保存キー', () => {
 
 describe('取り違えたファイル', () => {
   it('持ち寄りファイル（kind がある）は、進捗として読み込まずに理由を返す', () => {
-    expect(() => normalize({ kind: 'ids108-share', version: 1, cards: [], figures: [] })).toThrow(/持ち寄りファイル/);
+    expect(() => normalize({ kind: 'ida108-share', version: 1, cards: [], figures: [] })).toThrow(/持ち寄りファイル/);
     expect(() => normalize({ kind: 'other', version: 1, steps: {} })).toThrow(/進捗のファイルではありません/);
   });
   it('steps がないものは断る', () => {
@@ -65,7 +65,7 @@ describe('取り違えたファイル', () => {
   });
   it('断ったときは端末の記録を変えない', () => {
     saveAnswer('001', 'a', 2);
-    expect(() => importJson(JSON.stringify({ kind: 'ids108-share', version: 1, cards: [], figures: [] }))).toThrow();
+    expect(() => importJson(JSON.stringify({ kind: 'ida108-share', version: 1, cards: [], figures: [] }))).toThrow();
     expect(getProgress().steps['001'].answers.a).toBe(2);
   });
 });

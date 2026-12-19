@@ -1,4 +1,4 @@
-# Open24H の合成データを一式作り直す。ids108 のフォルダで実行する。
+# Open24H の合成データを一式作り直す。ida108 のフォルダで実行する。
 #   Rscript data-raw/make_all.R
 # 入力：public/data/weather.csv（気象庁・東京。DA101 の weather_tokyo.csv を写したもの）、public/data/holidays.csv（内閣府）
 #       public/data/min_wage.csv（厚生労働省。data-raw/fetch_minwage.R で取得済みのもの。シフトの時給に使う）

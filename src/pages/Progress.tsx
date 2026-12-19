@@ -12,7 +12,7 @@ export default function Progress() {
     const blob = new Blob([exportJson()], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `ids108-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `ida108-progress-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };

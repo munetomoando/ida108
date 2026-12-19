@@ -4,7 +4,7 @@
 // 実行時に *.r-wasm.org へは通信しない。
 import { WebR, ChannelType } from 'webr';
 import type { RCharacter, RList } from 'webr';
-import checkSource from '../../r/ids108check.R?raw';
+import checkSource from '../../r/ida108check.R?raw';
 
 export type OutputLine = { type: 'stdout' | 'stderr' | 'message' | 'warning' | 'error'; text: string };
 
@@ -79,12 +79,12 @@ export function startR(): Promise<WebR> {
       interactive: false,
     });
     await w.init();
-    await w.FS.writeFile(`${HOME}/ids108check.R`, new TextEncoder().encode(checkSource));
+    await w.FS.writeFile(`${HOME}/ida108check.R`, new TextEncoder().encode(checkSource));
     await w.evalRVoid(`
       local({
         e <- new.env()
-        sys.source("${HOME}/ids108check.R", envir = e)
-        attach(e, name = "ids108check", warn.conflicts = FALSE)
+        sys.source("${HOME}/ida108check.R", envir = e)
+        attach(e, name = "ida108check", warn.conflicts = FALSE)
       })
       options(width = 80, warn = 1, pillar.width = 80)
       dir.create("data", showWarnings = FALSE)
@@ -182,7 +182,7 @@ export function callR(fn: string, args: Record<string, string>): Promise<string>
     const w = await startR();
     const names: string[] = [];
     for (const [k, v] of Object.entries(args)) {
-      const name = `.ids108_arg_${k}`;
+      const name = `.ida108_arg_${k}`;
       await bindString(w, name, v);
       names.push(`${k} = ${name}`);
     }
@@ -195,10 +195,10 @@ export function runStudentCode(code: string, plot = { width: 720, height: 480 })
   return serial(async () => {
     const w = await startR();
     setState({ phase: 'busy', message: '実行中…' });
-    await bindString(w, '.ids108_code', code);
+    await bindString(w, '.ida108_code', code);
     const shelter = await new w.Shelter();
     try {
-      const cap = await shelter.captureR('run_student(.ids108_code)', {
+      const cap = await shelter.captureR('run_student(.ida108_code)', {
         withAutoprint: false,
         captureStreams: true,
         captureConditions: true,

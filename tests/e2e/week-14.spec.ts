@@ -63,7 +63,7 @@ test('ほかの107ステップを終えた状態で 108 を終えると、全体
   await page.evaluate(() => {
     const steps: Record<string, unknown> = {};
     for (let i = 1; i <= 107; i++) steps[String(i).padStart(3, '0')] = { done: true, answers: {}, checks: {} };
-    localStorage.setItem('ids108.v1', JSON.stringify({ version: 1, steps }));
+    localStorage.setItem('ida108.v1', JSON.stringify({ version: 1, steps }));
   });
   await page.reload();
   await expect(page.getByRole('link', { name: '続きから（ステップ108）' })).toBeVisible();

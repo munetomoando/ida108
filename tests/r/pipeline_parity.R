@@ -1,5 +1,5 @@
 # JS の pipelineToR が作った R のコードを実際に動かし、結果を JSON に書き出す。
-#   Rscript tests/r/pipeline_parity.R      （ids108 のフォルダで実行。通常は npm test が呼ぶ）
+#   Rscript tests/r/pipeline_parity.R      （ida108 のフォルダで実行。通常は npm test が呼ぶ）
 # 入力  tests/r/parity_cases.json   [{name, code, cwd, hasChart, expected}]
 # 出力  tests/r/parity_results.json [{name, rows}]   JS との突き合わせは pipeline-parity.test.ts が行う
 suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(jsonlite) })

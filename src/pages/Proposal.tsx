@@ -10,7 +10,7 @@ import type { Proposal as ProposalData } from '../store/share';
 import '../print.css';
 
 // 提案1枚（第13回で練習し、第14回でグループごとに書く）。欄は上から「結論 → 根拠の図1枚 → 数字 → 打ち手 → 注意点」。
-// 氏名の欄は作らない（印刷した紙に手で書く）。下書きは localStorage（ids108.proposal.v1）にだけ置く。
+// 氏名の欄は作らない（印刷した紙に手で書く）。下書きは localStorage（ida108.proposal.v1）にだけ置く。
 // 画面の下に、印刷と同じ幅（A4 縦の余白の内側）の見本を出し、各欄の高さの合計が1ページの高さを超えたら注意を出す
 
 /** A4 縦（297mm）から上下の余白 12mm ずつを引いた、1ページに書ける高さ。print.css の @page と合わせる */
@@ -98,7 +98,7 @@ export default function Proposal() {
     const blob = new Blob([exportShare([...cardsChosen], [...figsChosen])], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `ids108-share-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `ida108-share-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   };

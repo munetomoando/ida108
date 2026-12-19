@@ -9,8 +9,8 @@ import { TOTAL_STEPS } from './content/loader';
 import { doneCount, useProgress, useSaveFailed } from './store/progress';
 
 // 開発用の見本ページ。公開用のビルドには入らない
-// VITE_IDS108_DEV_PAGES=1 を付けたビルドにも入れる（GitHub Pages と同じ静的配信で E2E を確かめるため。公開用のビルドには付けない）
-const devPages = import.meta.env.DEV || import.meta.env.VITE_IDS108_DEV_PAGES === '1';
+// VITE_IDA108_DEV_PAGES=1 を付けたビルドにも入れる（GitHub Pages と同じ静的配信で E2E を確かめるため。公開用のビルドには付けない）
+const devPages = import.meta.env.DEV || import.meta.env.VITE_IDA108_DEV_PAGES === '1';
 const DevExplore = devPages ? lazy(() => import('./pages/DevExplore')) : null;
 const DevR = devPages ? lazy(() => import('./pages/DevR')) : null;
 const DevStep = devPages ? lazy(() => import('./pages/DevStep')) : null;

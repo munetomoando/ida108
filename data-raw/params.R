@@ -1,5 +1,5 @@
 # Open24H の合成データの仮定（すべての値をここに集める）。
-# 根拠と出典は docs/20261218ids108データの根拠.html。DA101 の make_store_daily.R の仮定を引き継ぎ、20店に広げた。
+# 根拠と出典は docs/20261218ida108データの根拠.html。DA101 の make_store_daily.R の仮定を引き継ぎ、20店に広げた。
 # 値を変えたら、データの根拠.html と tests/r/test_synth.R の結果を確かめ直すこと。
 
 P <- list(

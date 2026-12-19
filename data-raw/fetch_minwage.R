@@ -1,5 +1,5 @@
 # 都道府県別の地域別最低賃金（本物の公開データ）を厚生労働省のページから取って、public/data/min_wage.csv に書く。
-#   Rscript data-raw/fetch_minwage.R      （ids108 のフォルダで実行する。ネットにつながっていること）
+#   Rscript data-raw/fetch_minwage.R      （ida108 のフォルダで実行する。ネットにつながっていること）
 # 出典：厚生労働省「地域別最低賃金の全国一覧」
 #   https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/
 # そのページにある Excel「平成14年度から令和n年度までの地域別最低賃金改定状況」を読み、
@@ -12,7 +12,7 @@ suppressPackageStartupMessages({
 })
 
 page <- "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/koyou_roudou/roudoukijun/minimumichiran/"
-ua <- "Mozilla/5.0 (ids108 data script)"
+ua <- "Mozilla/5.0 (ida108 data script)"
 tmp_html <- tempfile(fileext = ".html")
 download.file(page, tmp_html, quiet = TRUE, headers = c(`User-Agent` = ua))
 html <- paste(readLines(tmp_html, encoding = "UTF-8", warn = FALSE), collapse = "\n")

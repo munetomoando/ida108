@@ -31,7 +31,7 @@ afterEach(() => {
 
 const fig = (id: string, title = `図${id}`) => ({ id, stepId: '023', title, kind: 'svg' as const, data: '<svg xmlns="http://www.w3.org/2000/svg"/>', savedAt: '2026-12-18T10:00:00+09:00' });
 const shareJson = (over: Record<string, unknown> = {}) =>
-  JSON.stringify({ kind: 'ids108-share', version: 1, cards: [{ week: 3, text: '相手の持ち寄りカード' }], figures: [fig('b1', '相手の図')], ...over });
+  JSON.stringify({ kind: 'ida108-share', version: 1, cards: [{ week: 3, text: '相手の持ち寄りカード' }], figures: [fig('b1', '相手の図')], ...over });
 
 /** 今の図・持ち寄りカード・進捗の保存内容をまとめて取る（変わっていないことを確かめるため） */
 const snapshot = () => Object.fromEntries(store.keys().map((k) => [k, store.getItem(k)]));
@@ -39,7 +39,7 @@ const snapshot = () => Object.fromEntries(store.keys().map((k) => [k, store.getI
 async function seed() {
   const figures = await import('../../src/store/figures');
   figures.saveFigure({ stepId: '023', title: '自分の図', kind: 'svg', data: '<svg/>' });
-  store.setItem('ids108.v1', JSON.stringify({ version: 1, steps: { '024': { done: true, answers: {}, checks: {} } } }));
+  store.setItem('ida108.v1', JSON.stringify({ version: 1, steps: { '024': { done: true, answers: {}, checks: {} } } }));
   const share = await import('../../src/store/share');
   expect(share.importShare(shareJson({ figures: [], cards: [{ week: 1, text: '前に読み込んだカード' }] }))).toEqual({ ok: true, added: 1 });
   return share;
@@ -47,7 +47,7 @@ async function seed() {
 
 describe('importShare：断る場合（今の図とカードは変わらない）', () => {
   const progressFiles: [string, string][] = [
-    ['ids108 の進捗ファイル', JSON.stringify({ version: 1, steps: { '001': { done: true, answers: {}, checks: {} } } })],
+    ['ida108 の進捗ファイル', JSON.stringify({ version: 1, steps: { '001': { done: true, answers: {}, checks: {} } } })],
     ['gt108 の進捗ファイル', JSON.stringify({ version: 1, steps: { '001': { done: true, decisions: {}, checks: {} } }, savedAt: '2026-06-01' })],
   ];
   for (const [label, text] of progressFiles) {
@@ -111,10 +111,10 @@ describe('importShare：断る場合（今の図とカードは変わらない�
 });
 
 describe('importShare：途中で失敗した場合', () => {
-  it('図の書き込みは通り、持ち寄りの記録だけ失敗したら、図（ids108.figures.v1）も元に戻す', async () => {
+  it('図の書き込みは通り、持ち寄りの記録だけ失敗したら、図（ida108.figures.v1）も元に戻す', async () => {
     const share = await seed();
     const before = snapshot();
-    store.failKey = 'ids108.shared.v1';
+    store.failKey = 'ida108.shared.v1';
     const r = share.importShare(shareJson());
     expect(r).toEqual({ ok: false, message: expect.stringMatching(/保存先がいっぱい/) });
     expect(snapshot()).toEqual(before);
@@ -137,7 +137,7 @@ describe('importShare：読み込む場合', () => {
     const { deleteFigure } = await import('../../src/store/figures');
     deleteFigure('b1');
     expect(share.isSharedFigure('b1')).toBe(false);
-    expect(JSON.parse(store.getItem('ids108.shared.v1')!).figureIds).toEqual([]);
+    expect(JSON.parse(store.getItem('ida108.shared.v1')!).figureIds).toEqual([]);
     expect(share.listSharedCards().length).toBe(2);
   });
 
@@ -152,13 +152,13 @@ describe('importShare：読み込む場合', () => {
 
   it('読み込んだ図は持ち寄りとして見分けられ、進捗（完了）は変えない', async () => {
     const share = await seed();
-    const progress = store.getItem('ids108.v1');
+    const progress = store.getItem('ida108.v1');
     share.importShare(shareJson());
     const { listFigures } = await import('../../src/store/figures');
     const mine = listFigures().find((f) => f.title === '自分の図')!;
     expect(share.isSharedFigure('b1')).toBe(true);
     expect(share.isSharedFigure(mine.id)).toBe(false);
-    expect(store.getItem('ids108.v1')).toBe(progress);
+    expect(store.getItem('ida108.v1')).toBe(progress);
   });
 
   it('自分が書き出したファイルを自分で読み込んでも、自分の図は持ち寄りにならない', async () => {
@@ -180,22 +180,22 @@ describe('exportShare', () => {
     const { exportShare } = await import('../../src/store/share');
     const { weeks } = await import('../../src/content/loader');
     const f = JSON.parse(exportShare([13, 3], [a.id, 'ない図']));
-    expect(f.kind).toBe('ids108-share');
+    expect(f.kind).toBe('ida108-share');
     expect(f.version).toBe(1);
     expect(f.cards).toEqual([3, 13].map((w) => ({ week: w, text: weeks.find((x) => x.id === w)!.card })));
     expect(f.figures.map((x: { title: string }) => x.title)).toEqual(['図A']);
   });
 });
 
-describe('提案（ids108.proposal.v1）', () => {
+describe('提案（ida108.proposal.v1）', () => {
   it('保存して読み戻せる。壊れた保存内容は空の提案として扱う', async () => {
     const { loadProposal, saveProposal, emptyProposal } = await import('../../src/store/share');
     expect(loadProposal()).toEqual(emptyProposal());
     const p = { ...emptyProposal(), group: '3班', conclusion: '広告費を下げる交渉をする', figureId: 'b1' };
     expect(saveProposal(p)).toBe(true);
-    expect(JSON.parse(store.getItem('ids108.proposal.v1')!)).toEqual(p);
+    expect(JSON.parse(store.getItem('ida108.proposal.v1')!)).toEqual(p);
     expect(loadProposal()).toEqual(p);
-    store.setItem('ids108.proposal.v1', '{壊れた');
+    store.setItem('ida108.proposal.v1', '{壊れた');
     expect(loadProposal()).toEqual(emptyProposal());
   });
   it('保存先がいっぱいなら false を返す（例外にしない）', async () => {

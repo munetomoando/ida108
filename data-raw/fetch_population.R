@@ -1,5 +1,5 @@
 # 1都3県の市区町村別の人口と世帯数（本物の公開データ）を総務省のページから取って、public/data/population.csv に書く。
-#   Rscript data-raw/fetch_population.R      （ids108 のフォルダで実行する。ネットにつながっていること）
+#   Rscript data-raw/fetch_population.R      （ida108 のフォルダで実行する。ネットにつながっていること）
 # 出典：総務省「住民基本台帳に基づく人口、人口動態及び世帯数」
 #   https://www.soumu.go.jp/main_sosiki/jichi_gyousei/daityo/jinkou_jinkoudoutai-setaisuu.html
 # そのページにある Excel「【総計】令和n年住民基本台帳人口・世帯数、令和n-1年人口動態（市区町村別）」を読む。
@@ -14,7 +14,7 @@ suppressPackageStartupMessages({
 })
 
 page <- "https://www.soumu.go.jp/main_sosiki/jichi_gyousei/daityo/jinkou_jinkoudoutai-setaisuu.html"
-ua <- "Mozilla/5.0 (ids108 data script)"
+ua <- "Mozilla/5.0 (ida108 data script)"
 tmp_html <- tempfile(fileext = ".html")
 download.file(page, tmp_html, quiet = TRUE, headers = c(`User-Agent` = ua))
 raw <- readBin(tmp_html, "raw", file.size(tmp_html))

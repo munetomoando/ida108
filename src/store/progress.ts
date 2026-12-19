@@ -1,7 +1,7 @@
-// 進捗を localStorage（キー ids108.v1）に保存する。学生番号や氏名は保存しない
+// 進捗を localStorage（キー ida108.v1）に保存する。学生番号や氏名は保存しない
 import { useSyncExternalStore } from 'react';
 
-export const STORAGE_KEY = 'ids108.v1';
+export const STORAGE_KEY = 'ida108.v1';
 
 export type CheckRecord = { ok: boolean; tries: number };
 export type StepProgress = {
@@ -21,8 +21,8 @@ const empty = (): Progress => ({ version: 1, steps: {} });
 export function normalize(x: unknown): Progress {
   if (!x || typeof x !== 'object' || Array.isArray(x)) throw new Error('進捗データの形式が正しくありません');
   const o = x as Partial<Progress> & { kind?: unknown };
-  // 持ち寄りファイル（kind: 'ids108-share'）などは進捗として読まない（share.ts の判定と対にする）
-  if (o.kind === 'ids108-share') throw new Error('これは持ち寄りファイルです。持ち寄りファイルは「提案1枚」の画面で読み込みます');
+  // 持ち寄りファイル（kind: 'ida108-share'）などは進捗として読まない（share.ts の判定と対にする）
+  if (o.kind === 'ida108-share') throw new Error('これは持ち寄りファイルです。持ち寄りファイルは「提案1枚」の画面で読み込みます');
   if (o.kind !== undefined) throw new Error('進捗のファイルではありません。「進捗を書き出す」で作ったファイルを選んでください');
   if (o.version !== 1) throw new Error('進捗データの版が違います（version: 1 が必要です）');
   if (!o.steps || typeof o.steps !== 'object' || Array.isArray(o.steps)) throw new Error('進捗データに steps（ステップごとの記録）がありません');

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="author" content="安藤至大">
-<title>ids108 データの根拠（Open24H の合成データ）</title>
+<title>ida108 データの根拠（Open24H の合成データ）</title>
 <style>
   body { font-family: "Noto Sans JP", sans-serif; background: #fffcf5; color: #1d2140; max-width: 52em; margin: 2em auto; padding: 0 1em; line-height: 1.85; }
   h1, h2, h3 { font-family: "Zen Maru Gothic", sans-serif; }
@@ -17,9 +17,9 @@
 </style>
 </head>
 <body>
-<h1>ids108 データの根拠</h1>
+<h1>ida108 データの根拠</h1>
 <p>2026-12-18 · 安藤至大</p>
-<p>ids108 の教材で使う、架空のコンビニチェーン「Open24H」のデータについて、作り方・列の意味・仮定の値と出典をまとめる。Open24H と取引先・競合は架空の会社で、売上などの社内のデータは教材用に作ったものである。本物の公開データは、気象・祝日・最低賃金（第7回）・市区町村別の人口（第12回）の4つだけである。</p>
+<p>ida108 の教材で使う、架空のコンビニチェーン「Open24H」のデータについて、作り方・列の意味・仮定の値と出典をまとめる。Open24H と取引先・競合は架空の会社で、売上などの社内のデータは教材用に作ったものである。本物の公開データは、気象・祝日・最低賃金（第7回）・市区町村別の人口（第12回）の4つだけである。</p>
 <p class="call">「事実」は出典のある数値、「仮定（出典なし）」は出典のない設定で、理由を添えた。出典の取得日は、とくに断らない限りすべて 2026-12-18（作り手が実際にページを開いた日）。DA101 から引き継いだ仮定は、DA101 の設計書（<code>DA101/docs/20261027入門アプリ設計書.html</code>）の付録A・B.3 にも根拠がある。</p>
 
 <h2>1. ファイルと作り方</h2>
@@ -46,7 +46,7 @@
   <tr><td><code>public/data/population.csv</code></td><td>1都3県の区市町村別の人口・世帯数（251区市町村、2026-01-01 現在）。本物の公開データ（総務省）</td><td>12</td></tr>
   <tr><td><code>data-raw/truth.json</code></td><td>仕込んだ本当の効果（教員用。サイトには出さない）</td><td>テスト</td></tr>
 </table>
-<p>作り直す手順：ids108 のフォルダで <code>Rscript data-raw/make_all.R</code> → <code>Rscript tests/r/test_synth.R</code>（make_all.R は make_joined・make_receipts・make_survey・make_shifts・make_delivery・make_ads・make_competitor の各 .R も呼ぶ。それぞれ乱数の種を <code>20261218</code>＋1〜6 にしているので、足しても既存のファイルの値は変わらない）。公開データの2つは make_all.R では作り直さず、取り直すときだけ <code>Rscript data-raw/fetch_minwage.R</code>・<code>Rscript data-raw/fetch_population.R</code> を実行する（ネットが必要）。乱数の種は <code>20261218</code> に固定しているので、何度作っても同じ値になる（作り直して一致することを確かめた）。仮定の値はすべて <code>data-raw/params.R</code> にある。</p>
+<p>作り直す手順：ida108 のフォルダで <code>Rscript data-raw/make_all.R</code> → <code>Rscript tests/r/test_synth.R</code>（make_all.R は make_joined・make_receipts・make_survey・make_shifts・make_delivery・make_ads・make_competitor の各 .R も呼ぶ。それぞれ乱数の種を <code>20261218</code>＋1〜6 にしているので、足しても既存のファイルの値は変わらない）。公開データの2つは make_all.R では作り直さず、取り直すときだけ <code>Rscript data-raw/fetch_minwage.R</code>・<code>Rscript data-raw/fetch_population.R</code> を実行する（ネットが必要）。乱数の種は <code>20261218</code> に固定しているので、何度作っても同じ値になる（作り直して一致することを確かめた）。仮定の値はすべて <code>data-raw/params.R</code> にある。</p>
 <p><strong>単純化</strong>：20店は東京・神奈川・埼玉・千葉にあるが、天気は全店で気象庁の「東京」の値を使う。1都3県の日々の天気は大きくは違わないことと、教材で天気のファイルを1つにするための単純化である（作り手の判断）。</p>
 
 <h2>2. 列の説明</h2>

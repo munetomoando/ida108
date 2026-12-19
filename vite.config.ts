@@ -15,14 +15,14 @@ const keepGzip: Connect.NextHandleFunction = (req, res, next) => {
   next();
 };
 const webrGzip: Plugin = {
-  name: 'ids108-webr-gzip',
+  name: 'ida108-webr-gzip',
   configureServer: (server) => { server.middlewares.use(keepGzip); },
   configurePreviewServer: (server) => { server.middlewares.use(keepGzip); },
 };
 
-// GitHub Pages では https://<user>.github.io/ids108/ に置く。開発時は / で動かす
+// GitHub Pages では https://<user>.github.io/ida108/ に置く。開発時は / で動かす
 export default defineConfig(({ command, isPreview }) => ({
-  base: process.env.IDS108_BASE ?? (command === 'build' || isPreview ? '/ids108/' : '/'),
+  base: process.env.IDA108_BASE ?? (command === 'build' || isPreview ? '/ida108/' : '/'),
   // GitHub Pages と同じく、ないファイルには 404 を返す（SPA の index.html を返さない）。ハッシュ方式のルーティングなので困らない。
   // webR は索引を PACKAGES.rds → PACKAGES.gz の順に探すため、ないはずの PACKAGES.rds に index.html が返ると、パッケージを読み込めない
   appType: 'mpa',

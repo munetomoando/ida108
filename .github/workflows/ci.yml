@@ -40,7 +40,7 @@ jobs:
       - run: npm ci
       - name: 画面の操作と R のコードの結果の一致（R がなければ失敗にする）
         run: npx vitest run tests/unit/pipeline-parity.test.ts
-        env: { IDS108_REQUIRE_R: '1' }
+        env: { IDA108_REQUIRE_R: '1' }
 
   build:
     needs: r-tests
@@ -76,13 +76,13 @@ jobs:
           key: webr-repo-${{ hashFiles('content/packages.json', 'content/packages.lock.json', 'package-lock.json') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      # 本番と同じ base（/ids108/）でビルドしたものを、静的配信（vite preview）で確かめる。見本ページ（#/dev/...）を入れたビルドを使い、公開用の dist とは分ける
+      # 本番と同じ base（/ida108/）でビルドしたものを、静的配信（vite preview）で確かめる。見本ページ（#/dev/...）を入れたビルドを使い、公開用の dist とは分ける
       - name: 本番の base での E2E
         run: |
-          VITE_IDS108_DEV_PAGES=1 npx vite build --outDir dist-e2e
+          VITE_IDA108_DEV_PAGES=1 npx vite build --outDir dist-e2e
           npx vite preview --outDir dist-e2e --port 4173 --strictPort &
-          for i in $(seq 1 30); do curl -sf http://localhost:4173/ids108/ > /dev/null && break; sleep 2; done
-          E2E_BASE_URL=http://localhost:4173/ids108/ npm run test:e2e
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ida108/ > /dev/null && break; sleep 2; done
+          E2E_BASE_URL=http://localhost:4173/ida108/ npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: playwright-report, path: test-results }

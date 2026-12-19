@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="author" content="安藤至大">
-<title>ids108 実装計画</title>
+<title>ida108 実装計画</title>
 <style>
   body { font-family: "Noto Sans JP", sans-serif; background: #fffcf5; color: #1d2140; max-width: 56em; margin: 2em auto; padding: 0 1em; line-height: 1.8; }
   h1, h2, h3 { font-family: "Zen Maru Gothic", sans-serif; }
@@ -20,7 +20,7 @@
 </style>
 </head>
 <body>
-<h1>ids108 実装計画</h1>
+<h1>ida108 実装計画</h1>
 <p>2026-12-18 · 安藤至大</p>
 
 <div class="note">
@@ -30,22 +30,22 @@
 <p><strong>目的</strong>：90分×14回で終わるビジネスデータ分析の入門 Web 教材（108ステップ）を作り、GitHub Pages で公開できる状態にする。</p>
 <p><strong>作りの要点</strong>：gt108 を土台にする。週の目次、短いステップ、4択、カード、進捗の保存はそのまま使う。da108 からは、webR の実行・判定・エラーの日本語化を移す。前半の画面の操作は「パイプライン」（絞り込み→集計→並べ替え→グラフ）を1つのデータ構造で表す。同じ構造から、JS での計算結果と R のコードの両方を作る。これにより、第8回で「画面でやったことは、コードではこう書く」を同じ結果で見せられる。</p>
 <p><strong>技術</strong>：React 18・Vite 6・TypeScript・Vitest・Playwright・webR 0.6.0（da108 と同じ版。外部から読まず同梱）・R（合成データの生成とテスト）。</p>
-<p><strong>設計書</strong>：<code>docs/20261218ids108設計書.html</code>（以下「設計書」）。実装する人は、この計画と設計書の両方を読む。</p>
+<p><strong>設計書</strong>：<code>docs/20261218ida108設計書.html</code>（以下「設計書」）。実装する人は、この計画と設計書の両方を読む。</p>
 
 <h2>全体の決まり（すべてのタスクに当てはまる）</h2>
 <ul>
-  <li>場所：<code>/Users/munetomoando/claude-work/nuce/seminar-study/ids108/</code>。gt108・da108・DA101 のフォルダは読むだけで、変えない</li>
+  <li>場所：<code>/Users/munetomoando/claude-work/nuce/seminar-study/ida108/</code>。gt108・da108・DA101 のフォルダは読むだけで、変えない</li>
   <li>1回8ステップ、1ステップ約10分。第1〜13回で104ステップ、第14回は4ステップ。ステップ番号は第n回が <code>(n-1)*8+1</code>〜<code>n*8</code>（第14回は105〜108）</li>
   <li>第1〜7回は画面の操作、第8回から R。R のステップでは、学生は用意されたコードを実行し、クイズのときだけ1か所を書き換える</li>
   <li>1ステップの型：依頼 → 予想 → 操作・実行 → 結果 → 種明かしと命名 → 確認（設計書7章）</li>
-  <li>進捗は localStorage のキー <code>ids108.v1</code>。学生番号・氏名は保存しない</li>
-  <li>公開先は <code>munetomoando.github.io/ids108/</code>（Vite の base は <code>/ids108/</code>）。GitHub のリポジトリ作成・push・公開は、先生の指示を受けてから行う</li>
+  <li>進捗は localStorage のキー <code>ida108.v1</code>。学生番号・氏名は保存しない</li>
+  <li>公開先は <code>munetomoando.github.io/ida108/</code>（Vite の base は <code>/ida108/</code>）。GitHub のリポジトリ作成・push・公開は、先生の指示を受けてから行う</li>
   <li>webR 本体とパッケージは GitHub Pages に同梱する。実行時に <code>*.r-wasm.org</code> へ通信しない</li>
   <li>R のパッケージは <code>dplyr</code> と <code>ggplot2</code> だけにする（作り手の判断。読み込み時間を短くするため）。CSV は R の <code>read.csv()</code> で読む</li>
   <li>実在の企業名・商標・ブランドは使わない。会社・取引先・競合はすべて架空の名前にする</li>
   <li>架空の会社であることの表示は、全ステップの依頼の下に、次の文のとおり出す：「Open24H と取引先・競合は架空の会社で、売上などの社内のデータは教材用に作ったものです。」</li>
-  <li>現場の傾向として示す数値には、出典（ページの URL と取得日）を <code>docs/20261218ids108データの根拠.html</code> に書く</li>
-  <li>見た目は <code>DESIGN.md</code>（gt108 のものを写し、名前だけ ids108 に変える）の色・書体・部品だけを使う</li>
+  <li>現場の傾向として示す数値には、出典（ページの URL と取得日）を <code>docs/20261218ida108データの根拠.html</code> に書く</li>
+  <li>見た目は <code>DESIGN.md</code>（gt108 のものを写し、名前だけ ida108 に変える）の色・書体・部品だけを使う</li>
   <li>UI の文言は自然な日本語にし、正式な用語を使う。手法の用語は「命名」の段より前に出さない</li>
   <li>本文で説明した数値は、テストで検算する（<code>tests/unit/steps-numbers-wNN.test.ts</code>）</li>
   <li>ファイル名：文書は <code>YYYYMMDD内容.html</code>。コードと決まった名前のファイル（<code>README.md</code>・<code>CLAUDE.md</code>・<code>DESIGN.md</code>）は除く</li>
@@ -62,7 +62,7 @@
 </ol>
 
 <h2>ファイルの構成</h2>
-<pre>ids108/
+<pre>ida108/
 ├── CLAUDE.md, DESIGN.md, README.md, LICENSE, LICENSE-CONTENT
 ├── package.json, vite.config.ts, tsconfig.json, index.html, playwright.config.ts
 ├── .github/workflows/ci.yml           ビルド→Pages（R テストと E2E は手動実行。da108 と同じ）
@@ -78,7 +78,7 @@
 │   ├── make_*.R, fetch_*.R
 │   └── truth.json                     仕込んだ効果の値（教員用。サイトには出さない）
 ├── public/data/*.csv                  学生が使うデータ
-├── r/ids108check.R                    判定用の R（da108check を1ファイルに絞って移す）
+├── r/ida108check.R                    判定用の R（da108check を1ファイルに絞って移す）
 ├── src/
 │   ├── content/  types.ts, loader.ts
 │   ├── store/    progress.ts, figures.ts, share.ts
@@ -170,13 +170,13 @@ export function parseCsv(text: string): Row[];   // 数値に見える列は num
 
 <h3>タスク1：gt108 から土台を写す</h3>
 <p><strong>ファイル</strong>：作る <code>package.json</code>・<code>vite.config.ts</code>・<code>tsconfig.json</code>・<code>index.html</code>・<code>src/main.tsx</code>・<code>src/App.tsx</code>・<code>src/styles.css</code>・<code>DESIGN.md</code>・<code>src/store/progress.ts</code>・<code>src/components/Markdown.tsx</code>・<code>src/components/CheckQuiz.tsx</code>・<code>src/components/WeekMap.tsx</code>・<code>.gitignore</code>・<code>LICENSE</code>（MIT）・<code>LICENSE-CONTENT</code>（CC BY 4.0）／テスト <code>tests/unit/store.test.ts</code></p>
-<p><strong>受け渡し</strong>：作るもの <code>STORAGE_KEY = 'ids108.v1'</code>、gt108 と同じ <code>getProgress()</code>・<code>exportJson()</code>・<code>importJson()</code>・<code>normalize()</code>・<code>_resetForTest()</code></p>
+<p><strong>受け渡し</strong>：作るもの <code>STORAGE_KEY = 'ida108.v1'</code>、gt108 と同じ <code>getProgress()</code>・<code>exportJson()</code>・<code>importJson()</code>・<code>normalize()</code>・<code>_resetForTest()</code></p>
 <ul class="steps">
-  <li><code>git init</code>。gt108 から上のファイルを写し、名前・キー・base（<code>/ids108/</code>）・題名（「データ分析入門 108ステップ」）を ids108 に替える。ゲーム用の部品（<code>src/game/</code>、PayoffTable など）は写さない</li>
-  <li><code>tests/unit/store.test.ts</code> を gt108 から写し、キーが <code>ids108.v1</code> であることの検査を足す</li>
+  <li><code>git init</code>。gt108 から上のファイルを写し、名前・キー・base（<code>/ida108/</code>）・題名（「データ分析入門 108ステップ」）を ida108 に替える。ゲーム用の部品（<code>src/game/</code>、PayoffTable など）は写さない</li>
+  <li><code>tests/unit/store.test.ts</code> を gt108 から写し、キーが <code>ida108.v1</code> であることの検査を足す</li>
   <li><code>npm install</code> → <code>npm test</code> が通る</li>
-  <li><code>npm run build</code> が通り、<code>dist/index.html</code> が <code>/ids108/assets/</code> を読む</li>
-  <li>コミット「gt108 をもとに ids108 の土台を作る」</li>
+  <li><code>npm run build</code> が通り、<code>dist/index.html</code> が <code>/ida108/assets/</code> を読む</li>
+  <li>コミット「gt108 をもとに ida108 の土台を作る」</li>
 </ul>
 
 <h3>タスク2：教材の型・スキーマ・検証</h3>
@@ -191,7 +191,7 @@ export function parseCsv(text: string): Row[];   // 数値に見える列は num
 </ul>
 
 <h3>タスク3：Open24H の合成データ（店舗と売上）</h3>
-<p><strong>ファイル</strong>：作る <code>data-raw/params.R</code>・<code>data-raw/make_stores.R</code>・<code>data-raw/make_sales.R</code>・<code>data-raw/make_all.R</code>・<code>data-raw/truth.json</code>・<code>docs/20261218ids108データの根拠.html</code>／<code>public/data/stores.csv</code>・<code>daily_sales.csv</code>・<code>items_daily.csv</code>・<code>weather.csv</code>・<code>holidays.csv</code>／テスト <code>tests/r/test_synth.R</code></p>
+<p><strong>ファイル</strong>：作る <code>data-raw/params.R</code>・<code>data-raw/make_stores.R</code>・<code>data-raw/make_sales.R</code>・<code>data-raw/make_all.R</code>・<code>data-raw/truth.json</code>・<code>docs/20261218ida108データの根拠.html</code>／<code>public/data/stores.csv</code>・<code>daily_sales.csv</code>・<code>items_daily.csv</code>・<code>weather.csv</code>・<code>holidays.csv</code>／テスト <code>tests/r/test_synth.R</code></p>
 <p><strong>受け渡し</strong>：作るもの CSV の列（下）と <code>truth.json</code> の項目名。後のタスクの教材は、これらの列名を使う</p>
 <table>
   <tr><th>ファイル</th><th>列</th><th>使う回</th></tr>
@@ -234,7 +234,7 @@ export function parseCsv(text: string): Row[];   // 数値に見える列は num
 </ul>
 
 <h3>タスク6：webR の移植と同梱、R のクイズの判定</h3>
-<p><strong>ファイル</strong>：作る <code>src/runtime/webr.ts</code>・<code>grader.ts</code>・<code>errors.ts</code>（da108 から写す）・<code>r/ids108check.R</code>・<code>scripts/vendor-webr.mjs</code>・<code>src/components/RStep.tsx</code>・<code>CodeEditor.tsx</code>・<code>OutputPane.tsx</code>・<code>RuntimeStatus.tsx</code>／テスト <code>tests/unit/errors.test.ts</code>・<code>tests/e2e/r-step.spec.ts</code></p>
+<p><strong>ファイル</strong>：作る <code>src/runtime/webr.ts</code>・<code>grader.ts</code>・<code>errors.ts</code>（da108 から写す）・<code>r/ida108check.R</code>・<code>scripts/vendor-webr.mjs</code>・<code>src/components/RStep.tsx</code>・<code>CodeEditor.tsx</code>・<code>OutputPane.tsx</code>・<code>RuntimeStatus.tsx</code>／テスト <code>tests/unit/errors.test.ts</code>・<code>tests/e2e/r-step.spec.ts</code></p>
 <p><strong>受け渡し</strong>：作るもの</p>
 <pre>// grader.ts（da108 の Exercise 単位を、RWork 単位に作り替える）
 export function prepareR(work: RWork, onProgress?: (msg: string) =&gt; void): Promise&lt;void&gt;;
@@ -245,7 +245,7 @@ export function evalAnswer(work: RWork): Promise&lt;number | string | null&gt;; 
 &lt;RStep work={RWork} onDone={(answer) =&gt; void} onFigure={(png: string) =&gt; void} /&gt;</pre>
 <ul class="steps">
   <li><code>vendor-webr.mjs</code>：<code>node_modules/webr/dist</code> を <code>public/webr/</code> に写す。<code>content/packages.json</code>（<code>["dplyr","ggplot2"]</code>）と、その依存パッケージを repo.r-wasm.org から取り、<code>public/webr-repo/</code> に、webR の <code>installPackages</code> が読める配置（PACKAGES の索引つき）で置く。どちらも <code>.gitignore</code> に入れ、<code>npm run build</code> の前に走らせる。合計の容量を表示する</li>
-  <li><code>webr.ts</code>：<code>new WebR({ baseUrl: BASE + 'webr/', repoUrl: location.origin + BASE + 'webr-repo/', ... })</code> とし、<code>installPackages</code> も同じ repo を使う。判定用の R は <code>r/ids108check.R</code>（da108check の <code>session.R</code> と <code>expect.R</code> を1ファイルにし、名前を ids108 に替える。回帰の判定は除く）</li>
+  <li><code>webr.ts</code>：<code>new WebR({ baseUrl: BASE + 'webr/', repoUrl: location.origin + BASE + 'webr-repo/', ... })</code> とし、<code>installPackages</code> も同じ repo を使う。判定用の R は <code>r/ida108check.R</code>（da108check の <code>session.R</code> と <code>expect.R</code> を1ファイルにし、名前を ida108 に替える。回帰の判定は除く）</li>
   <li><code>errors.ts</code> と <code>tests/unit/errors.test.ts</code> は da108 から写し、テストが通る</li>
   <li><code>RStep</code>：コード欄、「実行」「最初のコードに戻す」「R を再起動」のボタン、出力（文字と図）。クイズが edit なら「答え合わせ」ボタンとヒントを1段ずつ出す。choice なら 4択を出す</li>
   <li>E2E（失敗するテストを先に書く）：①<code>*.r-wasm.org</code> への通信を Playwright の <code>page.route</code> で止めても、第8回の見本ステップで「実行」すると表と図が出る、②edit のクイズで正しく書き換えると「正解」、別の列にすると不正解のメッセージ、③<code>summarise(</code> の閉じ括弧を消して実行すると日本語のエラー説明が出て、「最初のコードに戻す」で元に戻る、④<code>while (TRUE) {}</code> を実行して固まっても、「R を再起動」で次の実行ができる</li>
@@ -256,7 +256,7 @@ export function evalAnswer(work: RWork): Promise&lt;number | string | null&gt;; 
 <h3>タスク7：ステップ画面と保存</h3>
 <p><strong>ファイル</strong>：作る <code>src/pages/Step.tsx</code>・<code>src/components/Predict.tsx</code>・<code>FictionNote.tsx</code>・<code>src/store/figures.ts</code>／変える <code>src/pages/Toc.tsx</code>・<code>Cards.tsx</code>・<code>Progress.tsx</code>／テスト <code>tests/unit/figures.test.ts</code>・<code>tests/e2e/step.spec.ts</code></p>
 <p><strong>受け渡し</strong>：作るもの</p>
-<pre>// figures.ts（キー ids108.figures.v1。進捗とは別のキーにし、あふれても進捗を守る）
+<pre>// figures.ts（キー ida108.figures.v1。進捗とは別のキーにし、あふれても進捗を守る）
 export type Figure = { id: string; stepId: string; title: string; kind: 'svg' | 'png'; data: string; savedAt: string };
 export function saveFigure(f: Omit&lt;Figure, 'id' | 'savedAt'&gt;): { ok: true } | { ok: false; reason: 'quota' };
 export function listFigures(): Figure[];
@@ -299,7 +299,7 @@ export function deleteFigure(id: string): void;</pre>
 
 <h3>タスク10：全108ステップの題名と問いの一覧</h3>
 <ul class="steps">
-  <li><code>content/weeks.json</code> に、14回すべての8ステップ（第14回は4）の題名と、各回の分析カードの一文を書く。あわせて <code>docs/YYYYMMDDids108ステップ一覧.html</code> に「回・番号・題名・依頼する人・問い・使うデータ・手法の名前」の表を作る</li>
+  <li><code>content/weeks.json</code> に、14回すべての8ステップ（第14回は4）の題名と、各回の分析カードの一文を書く。あわせて <code>docs/YYYYMMDDida108ステップ一覧.html</code> に「回・番号・題名・依頼する人・問い・使うデータ・手法の名前」の表を作る</li>
   <li><code>npm run validate</code> が通る（ステップ本体がない番号は「準備中」）</li>
   <li>コミット「108ステップの題名と問い」</li>
   <li><strong>区切り</strong>：先生に一覧を見てもらい、直してから次へ進む</li>
@@ -332,14 +332,14 @@ export function deleteFigure(id: string): void;</pre>
 <p><strong>ファイル</strong>：作る <code>src/pages/Proposal.tsx</code>・<code>src/store/share.ts</code>・<code>src/print.css</code>／テスト <code>tests/unit/share.test.ts</code>・<code>tests/e2e/proposal.spec.ts</code></p>
 <p><strong>受け渡し</strong>：作るもの</p>
 <pre>// share.ts（持ち寄りファイル。進捗ファイルとは kind で見分ける）
-export type ShareFile = { kind: 'ids108-share'; version: 1; cards: { week: number; text: string }[]; figures: Figure[] };
+export type ShareFile = { kind: 'ida108-share'; version: 1; cards: { week: number; text: string }[]; figures: Figure[] };
 export function exportShare(cardWeeks: number[], figureIds: string[]): string;
 export function importShare(json: string): { ok: true; added: number } | { ok: false; message: string };
-// 提案（キー ids108.proposal.v1）
+// 提案（キー ida108.proposal.v1）
 export type Proposal = { group: string; roles: string; conclusion: string; figureId: string | null;
                          numbers: string; actions: string; cautions: string };</pre>
 <ul class="steps">
-  <li>失敗するテストを書く：<code>importShare</code> が、①gt108・ids108 の進捗ファイル（<code>kind</code> がない）、②壊れた JSON、③<code>version</code> が 2、をいずれも <code>{ok:false}</code> で断り、日本語の理由を返す。どの場合も、既にある図とカードは変わらない。④同じ図を2回読み込んでも重複しない</li>
+  <li>失敗するテストを書く：<code>importShare</code> が、①gt108・ida108 の進捗ファイル（<code>kind</code> がない）、②壊れた JSON、③<code>version</code> が 2、をいずれも <code>{ok:false}</code> で断り、日本語の理由を返す。どの場合も、既にある図とカードは変わらない。④同じ図を2回読み込んでも重複しない</li>
   <li><code>Proposal.tsx</code>：欄は上から「結論 → 根拠の図1枚 → 数字 → 打ち手 → 注意点」。その上に、グループ名と役割の欄。氏名の欄は作らない（印刷した紙に手で書く）</li>
   <li><code>print.css</code>：A4 縦1枚。はみ出すときは、画面に「A4 1枚に収まりません。文を短くしてください」と出す（印刷前に、各欄の高さの合計で判断する）</li>
   <li>E2E：図を2つ保存 → 持ち寄りファイルを書き出し → 別のブラウザの状態で読み込む → 提案に図を選び、印刷の表示で1ページになる</li>
@@ -386,7 +386,7 @@ export type Proposal = { group: string; roles: string; conclusion: string; figur
   <li>R のパッケージは dplyr と ggplot2 だけ。CSV は <code>read.csv()</code> で読む</li>
   <li>前半の操作を「パイプライン」1つの型で表し、JS と R の結果がそろうことをテストで保証する</li>
   <li>グラフは SVG を自前で描き、グラフのライブラリは足さない</li>
-  <li>図は進捗と別のキー（<code>ids108.figures.v1</code>）に保存する</li>
+  <li>図は進捗と別のキー（<code>ida108.figures.v1</code>）に保存する</li>
   <li>R の欄を出さない画面の幅の境目を 700px にした</li>
   <li>合成データの期間を 2024〜2025年、乱数の種を 20261218 にした</li>
   <li><code>truth.json</code> はリポジトリに入れるが、サイトには出さない（公開リポジトリなので見ることはできる。答えは教材の中にもあるため、問題にしない）</li>

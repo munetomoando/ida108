@@ -1,5 +1,5 @@
 # Open24H の合成データに仕込んだ「答え」が、教材の比べ方で取り出せるかを確かめる。
-#   Rscript tests/r/test_synth.R      （ids108 のフォルダで実行）
+#   Rscript tests/r/test_synth.R      （ida108 のフォルダで実行）
 # 先に Rscript data-raw/make_all.R でデータを作っておくこと。失敗があれば終了コード1で終わる。
 suppressPackageStartupMessages({
   library(dplyr)
